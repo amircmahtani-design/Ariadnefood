@@ -593,7 +593,7 @@ b.mute{color:var(--ink-3)!important;font-style:italic}
 
 <script>
 "use strict";
-const APP_VERSION="4.12";
+const APP_VERSION="4.13";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -722,17 +722,18 @@ function viewDay(){
 // Week: the lunches at a glance (breakfast is simple, dinner is leftovers). Tap a day to change it.
 function viewWeek(){
   const mon=ui.week,t=todayKey(),gaps=gapCount(mon);
-  const rows=[...Array(7)].map((_,i)=>addDays(mon,i)).map(k=>{const a=A.adultMeal(k,"lunch"),d=parse(k),same=a.lia.mode===a.amir.mode&&a.lia.text===a.amir.text,empty=isGap(k,"lunch");
+  const own=!!(A.adultsOwn&&A.adultsOwn(mon)),WS=own?["lunch","dinner"]:["lunch"];
+  const rows=[...Array(7)].map((_,i)=>addDays(mon,i)).flatMap(k=>WS.map(sl=>[k,sl])).map(([k,sl])=>{const a=A.adultMeal(k,sl),d=parse(k),same=a.lia.mode===a.amir.mode&&a.lia.text===a.amir.text,empty=isGap(k,sl);
     const none=a.lia.mode==="none",main=pText(a.lia),amir=!same&&!none?`Amir: ${pText(a.amir)}`:"";
-    const rec=[["lia",a.lia],["amir",a.amir]].filter(([w,p])=>p.dish&&!empty&&p.mode!=="out"&&!(w==="amir"&&p.mode==="swap"));const recB=!rec.length?"":rec.length===2&&!same?rec.map(([w])=>`<button class="wrec" data-rec="${k}|lunch|${w}">${I.book}${w==="lia"?"Lia's recipe":"Amir's recipe"}</button>`).join(""):`<button class="wrec" data-rec="${k}|lunch|${rec[0][0]}">${I.book}See the recipe</button>`;
-    return `<div class="wrow${k===t?" today":""}"><span class="wd"><small>${DOW[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></span><span class="wm"><button class="wpick" data-edit="${k}|lunch"><b${none?' class="mute"':""}>${esc(main)}</b>${amir?`<small>${esc(amir)}</small>`:""}</button>${recB?`<span class="wrecs">${recB}</span>`:""}</span><button class="pen" data-edit="${k}|lunch" aria-label="Change lunch on ${DOW[d.getDay()]}">${I.pen}</button></div>`}).join("");
+    const rec=[["lia",a.lia],["amir",a.amir]].filter(([w,p])=>p.dish&&!empty&&p.mode!=="out"&&!(w==="amir"&&p.mode==="swap"));const recB=!rec.length?"":rec.length===2&&!same?rec.map(([w])=>`<button class="wrec" data-rec="${k}|${sl}|${w}">${I.book}${w==="lia"?"Lia's recipe":"Amir's recipe"}</button>`).join(""):`<button class="wrec" data-rec="${k}|${sl}|${rec[0][0]}">${I.book}See the recipe</button>`;
+    return `<div class="wrow${k===t?" today":""}"><span class="wd"><small>${own&&sl==="dinner"?"Dinner":DOW[d.getDay()].slice(0,3)}</small><b>${own&&sl==="dinner"?"":d.getDate()}</b></span><span class="wm"><button class="wpick" data-edit="${k}|${sl}"><b${none?' class="mute"':""}>${esc(main)}</b>${amir?`<small>${esc(amir)}</small>`:""}</button>${recB?`<span class="wrecs">${recB}</span>`:""}</span><button class="pen" data-edit="${k}|${sl}" aria-label="Change ${sl} on ${DOW[d.getDay()]}">${I.pen}</button></div>`}).join("");
   const fill=aiBusy?`<p class="streaming wfill"><span class="dot"></span>${esc(aiBusy)}</p>`
-    :gaps?`<button class="btn wide" data-act="aiPlan">${I.spark}Plan ${gaps>1?`${gaps} lunches`:"1 lunch"} with AI</button>`:"";
-  return `<div class="wkhead"><button class="iconbtn" data-wk="-7" aria-label="Previous week">${I.left}</button><div class="ph-t"><p class="eyebrow">${mon===mondayOf(t)?"This week":mon===addDays(mondayOf(t),7)?"Next week":"Lunches"}</p><h1 class="display">${esc(A.shortRange(mon))}</h1></div><button class="iconbtn" data-wk="7" aria-label="Next week">${I.right}</button></div>
+    :gaps?`<button class="btn wide" data-act="aiPlan">${I.spark}Plan ${gaps>1?`${gaps} ${own?"meals":"lunches"}`:`1 ${own?"meal":"lunch"}`} with AI</button>`:"";
+  return `<div class="wkhead"><button class="iconbtn" data-wk="-7" aria-label="Previous week">${I.left}</button><div class="ph-t"><p class="eyebrow">${mon===mondayOf(t)?"This week":mon===addDays(mondayOf(t),7)?"Next week":own?"Your week":"Lunches"}</p><h1 class="display">${esc(A.shortRange(mon))}</h1></div><button class="iconbtn" data-wk="7" aria-label="Next week">${I.right}</button></div>
   <p class="rotatehint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 14a9 9 0 0 0 6 6.5"/><path d="M3 18v-4h4"/></svg>Turn sideways to see the whole week</p>
   ${weekGrid(mon)}<div class="wlist">${rows}</div>
   ${fill}${aiNote?`<p class="ainote">${esc(aiNote)}</p>`:""}
-  <p class="note">Breakfast is simple and dinner is leftovers.</p>
+  <p class="note">${own?"Your own menu: balanced, high in protein, two ladera lunches a week. Breakfast stays simple.":"Breakfast is simple and dinner is leftovers."}</p>
   <p class="ver">Version ${APP_VERSION}</p>`;
 }
 // Phone on its side: the whole week, breakfast to dinner, one column per day. Tap a dish for its recipe.
@@ -1024,7 +1025,7 @@ async function shareList(){
 }
 
 /* ---------- AI week plan ---------- */
-const isGap=(k,s)=>{if(s!=="lunch")return false;const pl=S().adults?.[k]?.[s]?.plan;return !pl&&!A.adultMeal(k,s).r}; // their lunch is Ariadne's unless they change it
+const isGap=(k,s)=>{if(A.adultsOwn&&A.adultsOwn(k)){if(s==="breakfast")return false;const o=S().adults?.[k]?.[s]||{};return !o.plan&&o.lia?.mode!=="out"}if(s!=="lunch")return false;const pl=S().adults?.[k]?.[s]?.plan;return !pl&&!A.adultMeal(k,s).r}; // their lunch is Ariadne's unless they change it
 const gapCount=mon=>[...Array(7)].reduce((n,_,i)=>n+SLOTS.filter(([s])=>isGap(addDays(mon,i),s)).length,0);
 let aiBusy="",aiNote="";
 async function streamAI(body,onTick){
@@ -1055,6 +1056,8 @@ function planContext(mon){
   return lines.join("\n");
 }
 function askPlan(){
+  if(A.adultsOwn&&A.adultsOwn(ui.week)){const g=A.adultGaps(ui.week).length;if(!g){status("Every lunch and dinner this week is set",true);return}
+    aiBusy="Writing your week…";render();A.adultAutoPlan(ui.week).then(()=>{aiBusy="";aiNote=S().days?.[ui.week]?.autoplan?.adults?.note||"";render()});return}
   const mon=ui.week,gaps=gapCount(mon),picks=[...Array(7)].reduce((n,_,i)=>n+SLOTS.filter(([s])=>S().adults?.[addDays(mon,i)]?.[s]?.plan?.locked).length,0);
   if(!gaps){status("Every meal this week is set",true);return}
   openSheet(`<div class="sh-h"><div><p class="eyebrow">${esc(A.shortRange(mon))}</p><h2 class="display">Fill ${gaps===7?"the lunches":`the ${gaps} empty ${gaps>1?"lunches":"lunch"}`}</h2></div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
