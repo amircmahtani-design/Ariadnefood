@@ -951,7 +951,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.48";
+const APP_VERSION="14.49";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -1941,7 +1941,7 @@ async function aiPlan(monArg,auto){
 
 /* Lia & Amir's own week (from settings.adultsOwnFrom): the AI fills their empty lunches and dinners from their own recipe book,
    balanced, high in protein and clean, with two ladera lunches. Runs with the weekly auto-plan, or from the button on their day. */
-const adultGaps=mon=>{const g=[];for(let i=0;i<7;i++){const k=addDays(mon,i);["lunch","dinner"].forEach(s=>{const pl=S.adults?.[k]?.[s]?.plan,o=S.adults?.[k]?.[s]||{};if(!pl&&o.lia?.mode!=="out")g.push([k,s])})}return g};
+const adultGaps=mon=>{const g=[];for(let i=0;i<7;i++){const k=addDays(mon,i);if(!adultsOwn(k)||k<todayKey())continue;["lunch","dinner"].forEach(s=>{const pl=S.adults?.[k]?.[s]?.plan,o=S.adults?.[k]?.[s]||{};if(!pl&&o.lia?.mode!=="out")g.push([k,s])})}return g};
 async function adultAutoPlan(mon){
   const gaps=adultGaps(mon);if(!gaps.length){status("Every lunch and dinner is set",true);return}
   patchDay(mon,{autoplan:{adults:{started:Date.now(),done:false}}});
