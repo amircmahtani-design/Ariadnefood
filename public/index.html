@@ -951,7 +951,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.50";
+const APP_VERSION="14.51";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -2311,7 +2311,7 @@ function shopFrom(mon){const f=S.days[mon]?.shopFrom;return f&&f>mon&&f<=addDays
 function shopFromBar(mon){const t=todayKey(),f=shopFrom(mon),tm=addDays(t,1),inWeek=t>=mon&&tm<=addDays(mon,6);
   const lbl=k=>`${DOW[parse(k).getDay()].slice(0,3)} ${dmy(k).slice(0,5)}`;
   return `${f>mon?`<p class="muted small" style="margin:8px 0 0">Only what's needed from ${lbl(f)} to ${lbl(addDays(mon,6))}. <button class="link" data-sact="shopwhole" data-w="${mon}">Back to the whole week</button></p>`:""}
-  ${inWeek&&f!==tm?`<button class="btn ghost wide" style="margin-top:10px" data-sact="shopfrom" data-w="${mon}" data-f="${tm}">Menu changed? Update the list from ${lbl(tm)} to ${lbl(addDays(mon,6))}</button>`:""}`}
+  ${inWeek?`<button class="btn ghost wide" style="margin-top:10px" data-sact="shopfrom" data-w="${mon}" data-f="${tm}">Menu changed? Update the list from ${lbl(tm)} to ${lbl(addDays(mon,6))}</button>`:""}`}
 function openShopList(mon){
   mon=mon||ui.week;const P0=pantryOf(mon),mode=shopModeFor(mon);
   // The kitchen check always covers everyone's food; once it's done the list can be narrowed to Ariadne only
@@ -2323,7 +2323,7 @@ function openShopList(mon){
   const nm=x=>`<span class="nm">${esc(x.n)}${x.tip?`<small>${esc(x.f)}</small>`:""}</span>${x.q?`<span class="qt">${esc(x.q)}</span>`:""}`;
   if(!P.at){ // step 1: kitchen check
     const nh=all.filter(x=>have.has(shopKey(x))).length;
-    openSheet(head+`<div class="shop-stage wait">${I.alert}<div><b>Not ready yet: kitchen check first</b><span>${me==="Lia"?"Catherine checks what's already at home, then the list is ready for you.":"Tap everything we already have at home, then tap Done at the bottom."}</span></div></div>
+    openSheet(head+`<div class="shop-stage wait">${I.alert}<div><b>${shopFrom(mon)>mon?"Menu changed: quick fridge check":"Not ready yet: kitchen check first"}</b><span>${shopFrom(mon)>mon?"What was already at home is still ticked. Untick anything that's been used up, tick anything new, then tap Done.":me==="Lia"?"Catherine checks what's already at home, then the list is ready for you.":"Tap everything we already have at home, then tap Done at the bottom."}</span></div></div>
     <p class="shop-prog" style="margin-bottom:14px" id="pantryProg" data-n="${all.length}">${nh} of ${all.length} already at home</p>
     <div class="shoplist check" data-w="${mon}">${secs.map(sc=>`<h3>${esc(sc.h)}</h3>${sc.items.map(x=>{const k=shopKey(x),on=have.has(k);return `<button class="shop-it${on?" have":""}" data-sact="pantrytick" data-k="${esc(k)}" aria-pressed="${on}"><span class="tk">${I.home||I.check}</span>${nm(x)}<span class="hv">At home</span></button>`}).join("")}`).join("")}</div>
     <div class="sh-acts"><button class="btn wide" data-sact="pantrydone">Done: the list is ready</button></div>`);return}
@@ -2566,7 +2566,10 @@ $("#sheet").addEventListener("click",async e=>{
   else if(act==="openr")openRecipe(s.dataset.id);
   else if(act==="shoptick")shopTick(s);
   else if(act==="shopfor"){(ui.shopPick??={})[s.dataset.w]=s.dataset.v;openShopList(s.dataset.w)}
-  else if(act==="shopfrom"||act==="shopwhole"){const w=s.dataset.w;patchDay(w,{shopFrom:act==="shopfrom"?s.dataset.f:null});openShopList(w);status(act==="shopfrom"?"List updated for the days ahead":"Back to the whole week's list",true)}
+  else if(act==="shopfrom"||act==="shopwhole"){const w=s.dataset.w;patchDay(w,{shopFrom:act==="shopfrom"?s.dataset.f:null});
+    if(act==="shopfrom"){ // rebuild from the menu as it is now, then a quick fridge check: what was ticked as at home stays ticked
+      (async()=>{try{const d=await post("pantry-done",{w,by:me||"",undo:true});S.pantry=d.pantry}catch(e){}openShopList(w);status("List updated: tick what's still in the fridge",true)})()}
+    else{openShopList(w);status("Back to the whole week's list",true)}}
   else if(act==="pantrytick")pantryTick(s);
   else if(act==="pantrydone")pantryDone(s,false);
   else if(act==="pantryundo")pantryDone(s,true);
