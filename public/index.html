@@ -951,7 +951,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.49";
+const APP_VERSION="14.50";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -2233,7 +2233,8 @@ function buildShopping(mon,mode){
   mode=mode||shopModeFor(mon);const baby=mode!=="us",grown=mode!=="ari";
   const map={},other={},uses={},src={};
   const add=(k,from,g,c,tin)=>{const x=(map[k]??={k,uses:{},g:0,c:0,tins:0});x.uses[from]=(x.uses[from]||0)+1;x.g+=g||0;if(tin)x.tins+=c||0;else x.c+=c||0};
-  for(let i=0;i<7&&baby;i++){const ms=S.days[addDays(mon,i)]?.meals||{};
+  const from=shopFrom(mon); // "Update from tomorrow": only the days still ahead count
+  for(let i=0;i<7&&baby;i++){if(addDays(mon,i)<from)continue;const ms=S.days[addDays(mon,i)]?.meals||{};
     SLOTS.forEach(([s])=>{const m=ms[s];if(!m)return;const r=m.recipeId&&recipeById(m.recipeId);
       if(r){uses[r.id]=(uses[r.id]||0)+1;(src[r.id]??=new Set()).add(r.title)}
       [m.side,m.custom].filter(Boolean).forEach(t=>sideParts(t).forEach(p=>p.items.forEach(([k,g])=>add(k,cap(t),g))))})}
@@ -2249,7 +2250,7 @@ function buildShopping(mon,mode){
   // Bread and pitta are made at home: drop the shop-bought ones and add the flour, yeast and oil for the batches the week bakes.
   ["pitta","bread","breadcrumbs"].forEach(k=>delete map[k]);
   // Amir & Lia: the extra Catherine cooks for them, Amir's chicken swaps, and their sides
-  if(grown)for(let i=0;i<7;i++){const k=addDays(mon,i),ex=adultExtra(k);
+  if(grown)for(let i=0;i<7;i++){const k=addDays(mon,i);if(k<from)continue;const ex=adultExtra(k);
     ex.dishes.forEach(({r,f})=>(r.ingredients||[]).forEach(line=>{if(/homemade|water$/i.test(line))return;lineQty(line).forEach(x=>add(x.k,`${r.title} (Lia & Amir)`,x.g*f,x.c*f,x.tin))}));
     (ex.swapList||[]).forEach(x=>{const t=x.text.toLowerCase();
       if(/chicken/.test(t))add("chicken_breast","For Amir",180,0);else if(/burger|patt/.test(t))add("beef_mince","For Amir",150,0);
@@ -2304,12 +2305,19 @@ function saveFeeds(feeds){const f=feeds.map(x=>({t:x.t||"",ml:x.ml===""||x.ml==n
 function poopN(d){const p=d?.poop;if(!p)return null;if(p.n!=null)return +p.n;return p.v==="yes"?1:p.v==="no"?0:null}
 function pantryOf(mon){return S.pantry?.[mon]||{have:[]}}
 function checkedWhen(iso){const d=new Date(iso);return `${DOW[d.getDay()].slice(0,3)} ${dmy(key(d)).slice(0,5)} at ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
+/* The menu can change mid-week. "Update from tomorrow" rebuilds the list for the days still ahead, up to the same
+   Friday cut-off; the date is saved on the week so everyone sees the same list. */
+function shopFrom(mon){const f=S.days[mon]?.shopFrom;return f&&f>mon&&f<=addDays(mon,6)?f:mon}
+function shopFromBar(mon){const t=todayKey(),f=shopFrom(mon),tm=addDays(t,1),inWeek=t>=mon&&tm<=addDays(mon,6);
+  const lbl=k=>`${DOW[parse(k).getDay()].slice(0,3)} ${dmy(k).slice(0,5)}`;
+  return `${f>mon?`<p class="muted small" style="margin:8px 0 0">Only what's needed from ${lbl(f)} to ${lbl(addDays(mon,6))}. <button class="link" data-sact="shopwhole" data-w="${mon}">Back to the whole week</button></p>`:""}
+  ${inWeek&&f!==tm?`<button class="btn ghost wide" style="margin-top:10px" data-sact="shopfrom" data-w="${mon}" data-f="${tm}">Menu changed? Update the list from ${lbl(tm)} to ${lbl(addDays(mon,6))}</button>`:""}`}
 function openShopList(mon){
   mon=mon||ui.week;const P0=pantryOf(mon),mode=shopModeFor(mon);
   // The kitchen check always covers everyone's food; once it's done the list can be narrowed to Ariadne only
   buildShopping(mon,P0.at?mode:"all");const secs=window.__shop||[],P=P0,have=new Set(P.have||[]),got=new Set(S.shop?.[mon]||[]);
   const head=`<div class="sh-h"><div><p class="eyebrow">Shopping list</p><h2 class="display">${esc(shortRange(mon))}</h2></div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
-  ${P.at?`<div class="shopfor" role="group" aria-label="Who the list is for">${[["all","Everyone"],["ari","Ariadne only"]].map(([v,l])=>`<button data-sact="shopfor" data-v="${v}" data-w="${mon}" aria-pressed="${mode===v}">${l}</button>`).join("")}</div>`:""}`;
+  ${P.at?`<div class="shopfor" role="group" aria-label="Who the list is for">${[["all","Everyone"],["ari","Ariadne only"]].map(([v,l])=>`<button data-sact="shopfor" data-v="${v}" data-w="${mon}" aria-pressed="${mode===v}">${l}</button>`).join("")}</div>`:""}${shopFromBar(mon)}`;
   const all=secs.flatMap(sc=>sc.items);
   if(!all.length){openSheet(head+`<p class="shop-prog" style="margin:8px 0 6px">This week isn't planned yet.</p><p class="muted">Plan the week in My Week first. The shopping list then fills in by itself and follows any change to the plan.</p>`);return}
   const nm=x=>`<span class="nm">${esc(x.n)}${x.tip?`<small>${esc(x.f)}</small>`:""}</span>${x.q?`<span class="qt">${esc(x.q)}</span>`:""}`;
@@ -2558,6 +2566,7 @@ $("#sheet").addEventListener("click",async e=>{
   else if(act==="openr")openRecipe(s.dataset.id);
   else if(act==="shoptick")shopTick(s);
   else if(act==="shopfor"){(ui.shopPick??={})[s.dataset.w]=s.dataset.v;openShopList(s.dataset.w)}
+  else if(act==="shopfrom"||act==="shopwhole"){const w=s.dataset.w;patchDay(w,{shopFrom:act==="shopfrom"?s.dataset.f:null});openShopList(w);status(act==="shopfrom"?"List updated for the days ahead":"Back to the whole week's list",true)}
   else if(act==="pantrytick")pantryTick(s);
   else if(act==="pantrydone")pantryDone(s,false);
   else if(act==="pantryundo")pantryDone(s,true);
