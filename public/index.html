@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..650,100&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="/foods.js?v=6"></script>
-<script src="/engine.js?v=5"></script>
+<script src="/engine.js?v=6"></script>
 <style>
 [hidden]{display:none!important}
 :root{
@@ -951,7 +951,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.51";
+const APP_VERSION="14.52";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -1314,7 +1314,7 @@ function viewDay(){
   if(d.logged){
     const rows=TARGETS().filter(x=>["iron","calcium","vitD","vitA"].includes(x.k)).map(x=>({...x,v:d.tot[x.k]||0,pct:Math.round(100*(d.tot[x.k]||0)/x.t)}));
     h+=`<section class="nutri-card card">
-      <div class="nc-h"><span class="nc-ic">${I.leaf}</span><div><h2>${k===t?"Today so far":"That day"}</h2><p class="muted small">From the meals logged, plus formula and drops</p></div></div>
+      <div class="nc-h"><span class="nc-ic">${I.leaf}</span><div><h2>${k===t?"Today so far":"That day"}</h2><p class="muted small">From the meals logged, plus formula, milk and drops</p></div></div>
       ${groupChips(d.groups)}
       ${d.missed.length?`<p class="missed"><b>Didn't eat</b> ${esc(d.missed.map(m=>m.name).join(", "))}</p>`:""}
       ${gauges(rows)}
@@ -1324,6 +1324,11 @@ function viewDay(){
   h+=`<section class="card daylog feeds" id="feeds"><div class="dl-row"><h2>Formula</h2><span class="ftot">${feedTotal(day)} ml today</span></div>
     ${fd.length?`<div class="feed-h"><span>Time</span><span>ml</span><span></span></div>${fd.map((f,i)=>feedRow(f,i)).join("")}`:`<p class="muted" style="margin:6px 0 4px">Add each bottle with its time and how many ml she drank.</p>`}
     <button class="btn ghost wide" data-act="feedadd">+ Add a feed</button>
+  </section>`;
+  const cm=day.cowmilk||[];
+  h+=`<section class="card daylog feeds cowfeeds" id="cowmilk"><div class="dl-row"><h2>Full fat milk</h2><span class="ctot">${cowTotal(day)} ml today</span></div>
+    ${cm.length?`<div class="feed-h"><span>Time</span><span>ml</span><span></span></div>${cm.map((f,i)=>feedRow(f,i,true)).join("")}`:`<p class="muted" style="margin:6px 0 4px">Add each cup or bottle of whole cow's milk with its time and how many ml she drank.</p>`}
+    <button class="btn ghost wide" data-act="cowadd">+ Add milk</button>
   </section>`;
   const pp=day.poop||{};
   h+=`<section class="card daylog">
@@ -2296,11 +2301,14 @@ function buildShopping(mon,mode){
 }
 /* Shopping tick list: big letters, tap to put an item in the bag. Ticks are shared between phones. */
 function shopKey(x){return x.n}
-function feedRow(f,i){const [h,m]=String(f.t||"").split(":"),hh=h||"",mm=m||"";
+function feedRow(f,i,cow){const A=cow?"data-cow":"data-feed",R=cow?"data-crow":"data-row",L=cow?"Milk":"Feed";const [h,m]=String(f.t||"").split(":"),hh=h||"",mm=m||"";
   const hs=[...Array(24)].map((_,x)=>pad(x)),ms=[...Array(12)].map((_,x)=>pad(x*5));if(mm&&!ms.includes(mm))ms.push(mm),ms.sort();
-  const sel=(cls,opts,v,lab)=>`<select class="${cls}" data-feed="${i}" aria-label="${lab}"><option value=""${v?"":" selected"}>--</option>${opts.map(o=>`<option${o===v?" selected":""}>${o}</option>`).join("")}</select>`;
-  return `<div class="feed" data-row="${i}"><span class="ftime">${sel("fh",hs,hh,`Feed ${i+1} hour`)}<b>:</b>${sel("fm",ms,mm,`Feed ${i+1} minutes`)}</span><span class="fml"><input type="number" inputmode="numeric" min="0" max="500" step="10" class="fmlv" data-feed="${i}" value="${f.ml??""}" aria-label="Feed ${i+1} ml"><i>ml</i></span><button class="fdel" data-act="feeddel" data-i="${i}" aria-label="Remove this feed">${I.close}</button></div>`}
+  const sel=(cls,opts,v,lab)=>`<select class="${cls}" ${A}="${i}" aria-label="${lab}"><option value=""${v?"":" selected"}>--</option>${opts.map(o=>`<option${o===v?" selected":""}>${o}</option>`).join("")}</select>`;
+  return `<div class="feed" ${R}="${i}"><span class="ftime">${sel("fh",hs,hh,`${L} ${i+1} hour`)}<b>:</b>${sel("fm",ms,mm,`${L} ${i+1} minutes`)}</span><span class="fml"><input type="number" inputmode="numeric" min="0" max="500" step="10" class="fmlv" ${A}="${i}" value="${f.ml??""}" aria-label="${L} ${i+1} ml"><i>ml</i></span><button class="fdel" data-act="${cow?"cowdel":"feeddel"}" data-i="${i}" aria-label="Remove this ${cow?"milk":"feed"}">${I.close}</button></div>`}
 function feedTotal(d){return (d?.feeds||[]).reduce((a,f)=>a+(+f.ml||0),0)}
+/* Full fat cow's milk (from 6/12/2026), logged like her formula so the nutrition counts it as whole milk. */
+function cowTotal(d){return (d?.cowmilk||[]).reduce((a,f)=>a+(+f.ml||0),0)}
+function saveCow(list){patchDay(ui.date,{cowmilk:list.map(x=>({t:x.t||"",ml:x.ml===""||x.ml==null?null:Math.max(0,Math.min(500,+x.ml)),by:x.by||me||""}))})}
 function saveFeeds(feeds){const f=feeds.map(x=>({t:x.t||"",ml:x.ml===""||x.ml==null?null:Math.max(0,Math.min(500,+x.ml)),by:x.by||me||""}));patchDay(ui.date,{feeds:f,milk:f.length?f.reduce((a,x)=>a+(+x.ml||0),0):null})}
 function poopN(d){const p=d?.poop;if(!p)return null;if(p.n!=null)return +p.n;return p.v==="yes"?1:p.v==="no"?0:null}
 function pantryOf(mon){return S.pantry?.[mon]||{have:[]}}
@@ -2467,6 +2475,8 @@ $("#view").addEventListener("click",async e=>{
   else if(act==="vitd"){const on=S.days[ui.date]?.vitD?.done;patchDay(ui.date,{vitD:on?null:{done:true,by:me||"",at:timeNow()}});keepScroll(render)}
   else if(act==="water"){const cur=+(S.days[ui.date]?.water)||0;patchDay(ui.date,{water:Math.max(0,Math.min(12,cur+ +a.dataset.d))});keepScroll(render)}
   else if(act==="feedadd"){const fd=[...(S.days[ui.date]?.feeds||[])],last=fd.length?+fd[fd.length-1].ml||150:150;fd.push({t:(()=>{const d=new Date(Math.round(Date.now()/3e5)*3e5);return `${pad(d.getHours())}:${pad(d.getMinutes())}`})(),ml:last,by:me||""});saveFeeds(fd);keepScroll(render)}
+  else if(act==="cowadd"){const fd=[...(S.days[ui.date]?.cowmilk||[])],last=fd.length?+fd[fd.length-1].ml||120:120;fd.push({t:(()=>{const d=new Date(Math.round(Date.now()/3e5)*3e5);return `${pad(d.getHours())}:${pad(d.getMinutes())}`})(),ml:last,by:me||""});saveCow(fd);keepScroll(render)}
+  else if(act==="cowdel"){const fd=[...(S.days[ui.date]?.cowmilk||[])];fd.splice(+a.dataset.i,1);saveCow(fd);keepScroll(render)}
   else if(act==="feeddel"){const fd=[...(S.days[ui.date]?.feeds||[])];fd.splice(+a.dataset.i,1);saveFeeds(fd);keepScroll(render)}
   else if(act==="gofeeds"){$("#feeds")?.scrollIntoView({behavior:"smooth",block:"center"})}
   else if(act==="milk"){const day=S.days[ui.date]||{};const cur=day.milk!=null?+day.milk:+S.settings.milkDefault||0;patchDay(ui.date,{milk:Math.max(0,cur+ +a.dataset.d)});keepScroll(render)}
@@ -2525,6 +2535,7 @@ $("#view").addEventListener("change",e=>{if(e.target.matches("select[data-feed]"
 $("#view").addEventListener("input",e=>{
   const el=e.target;
   if(el.matches("[data-rsearch]")){ui.rq=el.value;renderRList();return}
+  if(el.matches("[data-cow]")){clearTimeout(typing.cow);typing.cow=setTimeout(()=>{const fd=(S.days[ui.date]?.cowmilk||[]).map(x=>({...x}));document.querySelectorAll(".feed[data-crow]").forEach(row=>{const j=+row.dataset.crow;if(!fd[j])return;const h=row.querySelector(".fh").value,m=row.querySelector(".fm").value;fd[j].t=h?`${h}:${m||"00"}`:"";fd[j].ml=row.querySelector(".fmlv").value});saveCow(fd);const t=$(".ctot");if(t)t.textContent=`${cowTotal(S.days[ui.date])} ml today`},400);return}
   if(el.matches("[data-feed]")){const i=+el.dataset.feed,f=el.dataset.f;clearTimeout(typing.feed);typing.feed=setTimeout(()=>{const fd=(S.days[ui.date]?.feeds||[]).map(x=>({...x}));document.querySelectorAll(".feed[data-row]").forEach(row=>{const j=+row.dataset.row;if(!fd[j])return;const h=row.querySelector(".fh").value,m=row.querySelector(".fm").value;fd[j].t=h?`${h}:${m||"00"}`:"";fd[j].ml=row.querySelector(".fmlv").value});saveFeeds(fd);const t=$(".ftot");if(t)t.textContent=`${feedTotal(S.days[ui.date])} ml today`;const o=$(".ftotal output");if(o)o.textContent=feedTotal(S.days[ui.date])},400);return}
   if(el.matches("[data-daynote]")){const f=el.dataset.daynote,id="d"+f;clearTimeout(typing[id]);typing[id]=setTimeout(()=>patchDay(ui.date,{[f]:el.value.trim()?el.value:null}),500);return}
   if(el.matches("[data-notes]")){const slot=el.closest("[data-slot]").dataset.slot;clearTimeout(typing[slot]);typing[slot]=setTimeout(()=>patchDay(ui.date,{meals:{[slot]:{notes:el.value,by:me||null,at:timeNow()}}}),500);return}

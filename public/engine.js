@@ -60,8 +60,10 @@ function makeEngine(FOODS, getState){
     const ml=day.milk!=null?+day.milk:(logged?+st.settings.milkDefault||0:0);
     const fm=st.settings.formula||{};
     NKEYS.forEach(n=>{if(fm[n])tot[n]=(tot[n]||0)+fm[n]*ml/100});
+    const cow=(day.cowmilk||[]).reduce((a,f)=>a+(+f.ml||0),0); // full fat cow's milk, as USDA whole milk (1 ml ≈ 1.03 g)
+    if(cow){addItems(tot,[["milk",cow*1.03]],1);if(cow>=50)groups.dairy=true}
     if(day.vitD&&day.vitD.done)tot.vitD=(tot.vitD||0)+(+st.settings.dropUg||0);
-    return {tot,groups,logged,missed,ml,ate};
+    return {tot,groups,logged,missed,ml,cow,ate};
   }
   function analyse(endKey,n=7){
     const keys=[];for(let i=n-1;i>=0;i--)keys.push(addDays(endKey,-i));
