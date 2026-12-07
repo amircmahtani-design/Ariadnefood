@@ -953,7 +953,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.55";
+const APP_VERSION="14.56";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -2326,7 +2326,7 @@ function shopFromBar(mon){const t=todayKey(),f=shopFrom(mon),tm=addDays(t,1),inW
     :f>mon?`<p class="muted small" style="margin:8px 0 0">Only what's needed from ${lbl(f)} to ${end}.</p>`:""}
   ${f>mon?`<button class="link" style="margin-top:4px" data-sact="shopwhole" data-w="${mon}">Back to the whole week</button>`:""}
   ${inWeek&&!(done&&f===tm)?`<button class="btn wide shopupd" data-sact="shopfrom" data-w="${mon}" data-f="${tm}"><span class="su-ic">${I.refresh||"&#8635;"}</span><span class="su-t"><b>Menu changed? Update the list</b><small>For ${lbl(tm)} to ${end}, then a quick fridge check</small></span></button>`
-    :inWeek?`<button class="link" style="margin-top:4px;display:block" data-sact="shopfrom" data-w="${mon}" data-f="${tm}">Menu changed again? Update once more</button>`:""}`}
+    :inWeek?`<button class="btn wide shopupd" data-sact="shopfrom" data-w="${mon}" data-f="${tm}"><span class="su-ic">${I.refresh||"&#8635;"}</span><span class="su-t"><b>Menu changed again? Update once more</b><small>For ${lbl(tm)} to ${end}, then a quick fridge check</small></span></button>`:""}`}
 function openShopList(mon){
   mon=mon||ui.week;const P0=pantryOf(mon),mode=shopModeFor(mon);
   // The kitchen check always covers everyone's food; once it's done the list can be narrowed to Ariadne only
