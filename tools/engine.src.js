@@ -25,15 +25,17 @@ function makeEngine(FOODS, getState){
   const S=()=>getState();
   const WORDS=Object.entries(FOODS).flatMap(([k,f])=>f.words.map(w=>[w,k])).sort((a,b)=>b[0].length-a[0].length);
   function matchFood(text){const t=" "+String(text||"").toLowerCase().replace(/[^a-z\s-]/g," ")+" ";for(const [w,k] of WORDS){if(t.includes(" "+w+" ")||t.includes(" "+w+"s ")||t.includes("-"+w+" "))return k}return null}
+  // UK reference values for children aged 1-3 (COMA/SACN Reference Nutrient Intakes), chosen by the parents on 7/12/2026.
+  // Fibre: SACN's 15 g is for ages 2-5 (no UK figure under 2). Omega-3: no UK figure, so EFSA's 100 mg DHA.
   const TARGETS=()=>[
-    {k:"iron",label:"Iron",unit:"mg",t:7},
-    {k:"calcium",label:"Calcium",unit:"mg",t:700},
-    {k:"vitD",label:"Vitamin D",unit:"µg",t:+S().settings.vitDTarget||15},
-    {k:"protein",label:"Protein",unit:"g",t:13},
-    {k:"fibre",label:"Fibre",unit:"g",t:14},
-    {k:"vitA",label:"Vitamin A",unit:"µg",t:300},
-    {k:"vitC",label:"Vitamin C",unit:"mg",t:15},
-    {k:"zinc",label:"Zinc",unit:"mg",t:3},
+    {k:"iron",label:"Iron",unit:"mg",t:6.9},
+    {k:"calcium",label:"Calcium",unit:"mg",t:350},
+    {k:"vitD",label:"Vitamin D",unit:"µg",t:+S().settings.vitDTarget||10},
+    {k:"protein",label:"Protein",unit:"g",t:14.5},
+    {k:"fibre",label:"Fibre",unit:"g",t:15},
+    {k:"vitA",label:"Vitamin A",unit:"µg",t:400},
+    {k:"vitC",label:"Vitamin C",unit:"mg",t:30},
+    {k:"zinc",label:"Zinc",unit:"mg",t:5},
     {k:"omega3",label:"Omega-3 (DHA+EPA)",unit:"mg",t:100},
   ];
   function addItems(tot,items,frac){for(const [k,g] of items||[]){const f=FOODS[k];if(!f)continue;for(const n of NKEYS)tot[n]=(tot[n]||0)+f.per100[n]*g/100*frac}return tot}

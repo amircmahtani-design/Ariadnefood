@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..650,100&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="/foods.js?v=6"></script>
-<script src="/engine.js?v=6"></script>
+<script src="/engine.js?v=7"></script>
 <style>
 [hidden]{display:none!important}
 :root{
@@ -952,7 +952,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.53";
+const APP_VERSION="14.54";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -1757,7 +1757,7 @@ function openSettings(){
     <div class="grid2"><label class="f"><span>Usual formula a day (ml)</span><input name="milkDefault" type="number" min="0" step="10" value="${esc(s.milkDefault)}"></label>
     <label class="f"><span>Vitamin D drops a day</span><input name="drops" type="number" min="0" step="1" value="${esc(s.drops??3)}"></label></div>
     <label class="f"><span>Vitamin D per drop (IU)</span><input name="iuPerDrop" type="number" min="0" step="50" value="${esc(s.iuPerDrop??200)}"><em class="hint">${esc(s.dropName||"D3 Fix Drops 200 IU")}: 200 IU (5 µg) per drop. 40 IU = 1 µg.</em></label>
-    <label class="f"><span>Vitamin D daily target (µg)</span><input name="vitDTarget" type="number" min="0" step="0.5" value="${esc(s.vitDTarget)}"><em class="hint">15 µg (600 IU) is the US reference for ages 1 to 3; the NHS uses 10 µg. Follow her paediatrician. 400 IU = 10 µg.</em></label>
+    <label class="f"><span>Vitamin D daily target (µg)</span><input name="vitDTarget" type="number" min="0" step="0.5" value="${esc(s.vitDTarget)}"><em class="hint">10 µg (400 IU) a day is the UK reference for ages 1 to 4.</em></label>
     <div class="card-soft"><p class="micro">Her formula, per 100 ml (from the tin)</p>
       <div class="grid2"><label class="f"><span>Vitamin D (µg)</span><input name="f_vitD" type="number" step="0.1" value="${esc(f.vitD)}"></label><label class="f"><span>Iron (mg)</span><input name="f_iron" type="number" step="0.01" value="${esc(f.iron)}"></label>
       <label class="f"><span>Calcium (mg)</span><input name="f_calcium" type="number" step="1" value="${esc(f.calcium)}"></label><label class="f"><span>Energy (kcal)</span><input name="f_kcal" type="number" step="1" value="${esc(f.kcal)}"></label></div>
@@ -1848,7 +1848,7 @@ function viewHer(){
   h+=`<section class="nutri-card card"><div class="nc-h"><span class="nc-ic">${I.leaf}</span><div><h2>Vitamins & minerals</h2><p class="muted small">${A.used.length?`${A.used.length} day${A.used.length>1?"s":""} with 2 or more meals logged · with formula and drops`:"Fills in once a day has 2 or more meals logged"}</p></div></div>
     ${gauges(A.used.length?A.rows:TARGETS().map(x=>({...x,v:0,pct:0})))}
     ${picks.length?`<div class="picks-wrap"><p class="micro">From your recipes, these cover the gaps</p><ul class="picks">${picks.map(p=>`<li><button data-act="recipe" data-id="${esc(p.r.id)}">${pic(p.r,"pthumb")}<span class="pk-t"><strong>${esc(p.r.title)}</strong><small>${esc(p.hits.join(" · "))}</small></span>${I.right}</button></li>`).join("")}</ul></div>`:""}
-    <p class="note">Estimates from USDA FoodData Central against US reference intakes for ages 1 to 3. A low number means offer more, not a confirmed deficiency.</p></section>`;
+    <p class="note">Estimates from USDA FoodData Central against UK reference intakes for ages 1 to 3. A low number means offer more, not a confirmed deficiency.</p></section>`;
   h+=`<button class="btn wide ghost" data-act="allergens" style="margin-top:14px">Allergens: ${ALG.filter(([x])=>algState(x)==="ok").length} of ${ALG.length} in her diet</button>`;
   return h;
 }
