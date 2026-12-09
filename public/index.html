@@ -1149,7 +1149,7 @@ function kitchenNote(k,withUs){
     if(!t||seen.has(t)||(am.lia.mode==="out"&&am.amir.mode==="out"))return;seen.add(t);
     items.push(tk(`us:${sl}`,`<span class="kname">For Lia &amp; Amir: ${esc(t)}</span><span class="kmeta"><em>their ${sl}, recipe below</em></span>`));
     // their sides that need cooking get their own rows, like Ariadne's (feta, bread and yoghurt need none)
-    sideList(am.own?.side).filter(x=>!/feta|bread|pitta|yog(h)?urt/i.test(x)).forEach(x=>items.push(tk(`usside:${sl}:${x}`.slice(0,70),`<span class="kname">Side for Lia &amp; Amir: ${esc(x)}</span><span class="kmeta"><em>their ${sl}</em></span>`)))})}
+    adSides(am.own?.side).filter(x=>!/feta|bread|pitta|yog(h)?urt/i.test(x)).forEach(x=>items.push(tk(`usside:${sl}:${x}`.slice(0,70),`<span class="kname">Side for Lia &amp; Amir: ${esc(x.charAt(0).toUpperCase()+x.slice(1))}</span><span class="kmeta"><em>their ${sl}</em></span>`)))})}
   if(!items.length&&!bakes.length)return `<div class="kitchen"><b>Nothing to cook today.</b>${c.left?"<span>Lunch and dinner are leftovers.</span>":""}</div>`;
   const open=(()=>{try{const v=localStorage.getItem("ari-cook-open");if(v!=null)return v==="1"}catch(e){}return me==="Catherine"})();
   return `<details class="kitchen kfold"${open?" open":""}><summary><b>To cook today</b><span class="kcount">${(()=>{const all=items.length+bakes.length,dn=Object.keys(T).length&&[...items,...bakes].filter(x=>x.includes('krow done')).length;return dn?`${dn} of ${all} done`:`${all} ${all===1?"thing":"things"}`})()}</span>${I.down}</summary><ul>${[...items,...bakes].map(x=>`<li>${x}</li>`).join("")}</ul></details>`;
@@ -1893,8 +1893,8 @@ const AV_TONE={Joanna:["#E6ECF3","#4A5F78"],Amir:["#E9EFE2","#526447"],Catherine
 /* A ladera is a whole meal on its own: never with meat, always served with feta and homemade bread as two separate sides. */
 const isLadera=r=>!!r&&(r.cat==="Ladera"||/\b(ladera|arakas|fasolakia|briam|spanakorizo|a la polita|gemista|imam bayildi)\b/i.test(r.title||""))&&!/\b(chicken|beef|lamb|pork|veal|turkey|sausages?|meat|mince|kima)\b/i.test((r.title||"")+" "+(r.ing||[]).join(" "));
 const ladSide=(r,sd)=>isLadera(r)?"feta + homemade bread":String(sd||"").trim();
-const sideList=sd=>String(sd||"").split(/\s*\+\s*/).map(x=>x.trim()).filter(Boolean);
-const sideWords=sd=>{const l=sideList(sd);return l.length<2?l.join(""):l.slice(0,-1).join(", ")+" and "+l[l.length-1]};
+const adSides=sd=>String(sd||"").split(/\s*\+\s*/).map(x=>x.trim()).filter(Boolean);
+const sideWords=sd=>{const l=adSides(sd);return l.length<2?l.join(""):l.slice(0,-1).join(", ")+" and "+l[l.length-1]};
 const sideIng=sd=>sd?sd.split(/\s*\+\s*/).filter(Boolean).map(x=>`Side: ${x}`):[];
 const withSide=(r,sd)=>r.title+(sd&&!r.title.toLowerCase().includes(sd.split(/\s*\+\s*/)[0].toLowerCase())?` with ${sd.replace(/\s*\+\s*/g," and ")}`:"");
 function avatar(name,size=32){
@@ -2294,7 +2294,7 @@ function buildShopping(mon,mode){
     const bf=adultMeal(k,"breakfast"),nb=(bf.lia.mode==="same")+(bf.amir.mode==="same");
     if(nb)ing(bf.bf.i,"Breakfast (Lia & Amir)",nb/2);
     ["lunch","dinner"].forEach(sl=>{const a=adultMeal(k,sl);if(!a.own)return;const nm=(a.lia.mode==="plan")+(a.amir.mode==="plan");
-      if(nm){ing(a.own.ing,`${a.own.title} (Lia & Amir)`,nm/2);ing(sideList(a.own.side),`${a.own.title} (Lia & Amir)`,nm/2)}if(a.amir.mode==="alt")ing(a.own.amir.ing,`${a.own.amir.title} (Amir)`,1)})}
+      if(nm){ing(a.own.ing,`${a.own.title} (Lia & Amir)`,nm/2);ing(adSides(a.own.side),`${a.own.title} (Lia & Amir)`,nm/2)}if(a.amir.mode==="alt")ing(a.own.amir.ing,`${a.own.amir.title} (Amir)`,1)})}
   ["pitta","bread","breadcrumbs"].forEach(k=>delete map[k]);
   (baby?weekBakes(mon):[]).filter(x=>HOME_BAKES.has(x.r.id)).forEach(x=>{const r=x.r,b=x.makes/(+r.serves||1);
     (r.ingredients||[]).forEach(line=>{if(/water$/i.test(line))return;
