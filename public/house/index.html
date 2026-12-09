@@ -362,7 +362,7 @@ input[type=time]{box-sizing:border-box;min-width:0;max-width:100%;-webkit-appear
 
 <script>
 "use strict";
-const APP_VERSION="2.0";
+const APP_VERSION="2.1";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -510,7 +510,7 @@ function avatar(name,size=32){
   if(!name)return `<span class="avt" style="width:${size}px;height:${size}px;background:var(--bg);color:var(--ink-3)">${I.user}</span>`;
   const v=H.avatars?.[name];
   if(v)return `<img class="avt" src="/api/avatar/${encodeURIComponent(name)}?v=${v}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`;
-  const st={amir:"amir",catherine:"catherine",lia:"lia"}[name.trim().toLowerCase()];
+  const st={amir:"amir",catherine:"catherine",lia:"lia",joanna:"joanna"}[name.trim().toLowerCase()];
   if(st)return `<img class="avt sq" src="/img/people/${st}.webp?v=1" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`;
   return `<span class="avt" style="width:${size}px;height:${size}px;background:var(--sage-soft);color:var(--sage);font-size:${Math.round(size*.44)}px">${esc(name.charAt(0).toUpperCase())}</span>`;
 }
