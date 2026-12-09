@@ -594,7 +594,7 @@ b.mute{color:var(--ink-3)!important;font-style:italic}
 
 <script>
 "use strict";
-const APP_VERSION="4.17";
+const APP_VERSION="4.18";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -652,6 +652,11 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()}
 const groceryWeek=()=>A.planWeek()>mondayOf(todayKey())?A.planWeek():addDays(mondayOf(todayKey()),7);
 
 /* ---------- helpers ---------- */
+/* A ladera is a whole meal on its own: never with meat, always served with feta and homemade bread as two separate sides. */
+const isLadera=r=>!!r&&(r.cat==="Ladera"||/\b(ladera|arakas|fasolakia|briam|spanakorizo|a la polita|gemista|imam bayildi)\b/i.test(r.title||""))&&!/\b(chicken|beef|lamb|pork|veal|turkey|sausages?|meat|mince|kima)\b/i.test((r.title||"")+" "+(r.ing||[]).join(" "));
+const ladSide=(r,sd)=>isLadera(r)?"feta + homemade bread":String(sd||"").trim();
+const sideIng=sd=>sd?sd.split(/\s*\+\s*/).filter(Boolean).map(x=>`Side: ${x}`):[];
+const withSide=(r,sd)=>r.title+(sd&&!r.title.toLowerCase().includes(sd.split(/\s*\+\s*/)[0].toLowerCase())?` with ${sd.replace(/\s*\+\s*/g," and ")}`:"");
 function avatar(name,size=32){
   if(!name)return `<span class="avt" style="width:${size}px;height:${size}px;background:var(--bg);color:var(--ink-3)">${I.user}</span>`;
   const st={amir:"amir",catherine:"catherine",lia:"lia",joanna:"joanna"}[name.trim().toLowerCase()];
@@ -1106,15 +1111,15 @@ async function aiPick(k,s,btn){
     try{const lad=LIB().filter(r=>ladIds.has(r.id)),P=A.prefs();
       const lctx=`Choose lunch for ${day} ${k}. It must be a ladera from this list.\nTHIS WEEK SO FAR: ${bal.line}\n${bal.meals.join("\n")}\nEaten around it:\n${eaten.join("\n")||"nothing yet"}\nTheir book (id | title | time | group):\n${lad.map(r=>`${r.id} | ${r.title} | ${r.time||""} | Ladera`).join("\n")}`;
       const res=await streamAI({task:"adultpick",slot:"lunch",context:lctx,allergies:[...P.allergies.map(a=>a==="nuts"?"nuts (almonds are fine)":a),P.other].filter(Boolean).join(", ")});
-      const r=lad.find(l=>l.id===res.lib)||lad[0],sd=String(res.side||"feta and homemade bread").trim();
-      const lunchPlan={title:`${r.title} with ${sd}`,ing:[...(r.ing||[]),`Side: ${sd}`],method:r.method||[],time:r.time||"",amir:r.amir||null,lib:r.id,locked:true};
+      const r=lad.find(l=>l.id===res.lib)||lad[0],sd=ladSide(r,res.side||"feta + homemade bread");
+      const lunchPlan={title:withSide(r,sd),ing:[...(r.ing||[]),...sideIng(sd)],method:r.method||[],time:r.time||"",amir:r.amir||null,lib:r.id,locked:true};
       const dinnerPlan=luPl&&!luPl.share&&luPl.title?{...luPl,locked:true}:{share:luPl?.share||lu.r.id,side:luPl?.side||lu.side||"",locked:true};
       const d=await post("adult-plan-save",{plans:{[k]:{lunch:lunchPlan,dinner:dinnerPlan}}});S().adults=d.adults;closeSheet();render();
       status(`Flipped: ${r.title} for lunch, ${pText(lu.lia)} moves to dinner`,true);return}
     catch(err){/* fall back to a normal dinner pick */}}
   try{const P=A.prefs(),res=await streamAI({task:"adultpick",slot:s,context:ctx,allergies:[...P.allergies.map(a=>a==="nuts"?"nuts (almonds are fine)":a),P.other].filter(Boolean).join(", ")});
     const r=LIB().find(l=>l.id===res.lib)||LIB().find(l=>l.title.toLowerCase()===String(res.lib||"").toLowerCase());if(!r)throw new Error("Couldn't choose one. Try again.");
-    const sd=String(res.side||"").trim();const ok=await saveDish(k,s,{title:r.title+(sd&&!r.title.toLowerCase().includes(sd.toLowerCase())?` with ${sd}`:""),ing:[...(r.ing||[]),...(sd?[`Side: ${sd}`]:[])],method:r.method||[],time:r.time||"",amir:r.amir||null,lib:r.id,locked:true});
+    const sd=ladSide(r,res.side);const ok=await saveDish(k,s,{title:withSide(r,sd),ing:[...(r.ing||[]),...sideIng(sd)],method:r.method||[],time:r.time||"",amir:r.amir||null,lib:r.id,locked:true});
     if(ok!==false)status(`${r.title}${res.why?`: ${res.why}`:""}`,true)}
   catch(err){status(err.message||"Couldn't choose one. Try again.",true,true);if(btn){btn.disabled=false;btn.innerHTML=`${I.spark}Let AI choose`}}
 }
@@ -1130,7 +1135,7 @@ async function aiPlan(focus){
           const need=!(cur.ing||[]).length,needAmir=!cur.amir&&x.amir&&x.amir.title;
           if(need||needAmir)plans[k][s]={...cur,ing:need?x.ing||[]:cur.ing,method:need?x.method||[]:cur.method,time:cur.time||x.time||"",amir:cur.amir||(x.amir&&x.amir.title?x.amir:null),locked:true};return}
         if(!x.lib&&x.title){const m=LIB().find(l=>l.title.toLowerCase()===String(x.title).toLowerCase());if(m)x.lib=m.id}
-        if(x.lib){const r=LIB().find(l=>l.id===x.lib);if(r){const sd=String(x.side||"").trim();plans[k][s]={title:r.title+(sd&&!r.title.toLowerCase().includes(sd.toLowerCase())?` with ${sd}`:""),ing:[...(r.ing||[]),...(sd?[`Side: ${sd}`]:[])],method:r.method||[],time:r.time||"",amir:r.amir||(x.amir&&x.amir.title?x.amir:null),lib:r.id};return}}
+        if(x.lib){const r=LIB().find(l=>l.id===x.lib);if(r){const sd=ladSide(r,x.side);plans[k][s]={title:withSide(r,sd),ing:[...(r.ing||[]),...sideIng(sd)],method:r.method||[],time:r.time||"",amir:r.amir||(x.amir&&x.amir.title?x.amir:null),lib:r.id};return}}
         if(x.share){const a=A.adultMeal(k,s),r=a.r;if(s!=="breakfast"&&r&&r.id===x.share&&!a.kid){plans[k][s]={share:r.id};return}if(!x.title){plans[k][s]=null;return}}
         if(x.title)plans[k][s]={title:x.title,time:x.time||"",ing:x.ing||[],method:x.method||[],amir:x.amir&&x.amir.title?x.amir:null}})});
     if(!Object.keys(plans).length)throw new Error("The plan came back empty. Try again.");

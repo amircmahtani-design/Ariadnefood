@@ -953,7 +953,7 @@ function cleanRecipe(r,id){
 const newId=t=>String(t||"recipe").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,32)+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 /* ---------- visual layer: icons, food art, photos ---------- */
-const APP_VERSION="14.58";
+const APP_VERSION="14.59";
 const sv=(p,w=1.7)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const I={
   snow:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
@@ -1888,6 +1888,11 @@ function restingText(){const R=restingMap();const ids=Object.keys(R);if(!ids.len
 
 /* ---------- profile pictures ---------- */
 const AV_TONE={Joanna:["#E6ECF3","#4A5F78"],Amir:["#E9EFE2","#526447"],Catherine:["#FBE7DE","#A65A3D"],Lia:["#FBEFC8","#8A6512"]};
+/* A ladera is a whole meal on its own: never with meat, always served with feta and homemade bread as two separate sides. */
+const isLadera=r=>!!r&&(r.cat==="Ladera"||/\b(ladera|arakas|fasolakia|briam|spanakorizo|a la polita|gemista|imam bayildi)\b/i.test(r.title||""))&&!/\b(chicken|beef|lamb|pork|veal|turkey|sausages?|meat|mince|kima)\b/i.test((r.title||"")+" "+(r.ing||[]).join(" "));
+const ladSide=(r,sd)=>isLadera(r)?"feta + homemade bread":String(sd||"").trim();
+const sideIng=sd=>sd?sd.split(/\s*\+\s*/).filter(Boolean).map(x=>`Side: ${x}`):[];
+const withSide=(r,sd)=>r.title+(sd&&!r.title.toLowerCase().includes(sd.split(/\s*\+\s*/)[0].toLowerCase())?` with ${sd.replace(/\s*\+\s*/g," and ")}`:"");
 function avatar(name,size=32){
   if(!name)return `<span class="avt" style="width:${size}px;height:${size}px">${I.user}</span>`;
   const v=S.settings?.avatars?.[name];
@@ -1970,8 +1975,8 @@ async function adultAutoPlan(mon){
     const plans={};(res.days||[]).slice(0,7).forEach((d,i)=>{const k=/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&d.date>=mon&&d.date<=addDays(mon,6)?d.date:addDays(mon,i);
       ["lunch","dinner"].forEach(s=>{const x=d[s];if(!x||!gaps.some(([a,b])=>a===k&&b===s))return;
         if(!x.lib&&x.title){const m=lib.find(l=>l.title.toLowerCase()===String(x.title).toLowerCase());if(m)x.lib=m.id}
-        const r=x.lib&&lib.find(l=>l.id===x.lib),sd=String(x.side||"").trim(),amir=x.amir&&x.amir.title?x.amir:null;
-        if(r)(plans[k]??={})[s]={title:r.title+(sd&&!r.title.toLowerCase().includes(sd.toLowerCase())?` with ${sd}`:""),ing:[...(r.ing||[]),...(sd?[`Side: ${sd}`]:[])],method:r.method||[],time:r.time||"",amir:r.amir||amir,lib:r.id};
+        const r=x.lib&&lib.find(l=>l.id===x.lib),sd=ladSide(r,x.side),amir=x.amir&&x.amir.title?x.amir:null;
+        if(r)(plans[k]??={})[s]={title:withSide(r,sd),ing:[...(r.ing||[]),...sideIng(sd)],method:r.method||[],time:r.time||"",amir:r.amir||amir,lib:r.id};
         else if(x.title)(plans[k]??={})[s]={title:String(x.title),time:x.time||"",ing:x.ing||[],method:x.method||[],amir}})});
     if(!Object.keys(plans).length)throw new Error("The plan came back empty. Try again.");
     const d=await post("adult-plan-save",{plans});S.adults=d.adults;
