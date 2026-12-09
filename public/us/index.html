@@ -451,6 +451,7 @@ input[type=time]{box-sizing:border-box;min-width:0;max-width:100%;-webkit-appear
 .rlist{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--sh-1);padding:2px 18px}
 .rrow{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:64px;color:var(--ink)}
 .rlist .rrow:first-child{border-top:0}
+.ring.ringed{list-style:none;padding:0;margin-left:0}.ringed li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)}.ingx{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.05);display:grid;place-items:center;color:inherit}.ingx svg{width:16px;height:16px}.ingadd{display:flex;gap:8px;margin:10px 0}.ingadd input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);background:#fff}
 .amirv{margin-top:18px;padding:4px 16px 14px;border-radius:var(--r-lg);background:var(--terra-soft)}
 .sh-acts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:22px}
 .btn.del{color:var(--terra-ink)}
@@ -593,7 +594,7 @@ b.mute{color:var(--ink-3)!important;font-style:italic}
 
 <script>
 "use strict";
-const APP_VERSION="4.15";
+const APP_VERSION="4.16";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -861,11 +862,18 @@ async function toAri(r){
     <div class="sh-acts"><button class="btn wide" data-act="saveAri">${I.baby}Add to Ariadne's recipes</button><button class="btn ghost wide" data-close>Not now</button></div>`)}
   catch(err){closeSheet();status(err.message||"Couldn't make her version. Try again.",true,true)}finally{busy=false}
 }
-function libSheet(r,draft){
+/* Ingredients can be crossed out (or added) on any recipe; the AI then rewrites the recipe with just those. */
+let adapt=null;
+function libSheet(r,draft,keep){
+  if(!keep||!adapt||adapt.r!==r)adapt={r,draft,ing:[...(r.ing||[])],removed:[],added:[]};
   const lst=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+  const changed=adapt.removed.length||adapt.added.length;
+  const ingList=`<ul class="ring ringed">${adapt.ing.map((x,i)=>`<li><span>${esc(x)}</span><button class="ingx" data-act="ingDel" data-i="${i}" aria-label="Remove ${esc(x)}">${I.close}</button></li>`).join("")}</ul>
+  <form id="ingAdd" class="ingadd"><input name="t" maxlength="80" placeholder="Add an ingredient you have" autocomplete="off"><button class="btn ghost sm">Add</button></form>
+  ${changed?`<button class="btn wide" data-act="adaptRec">${I.spark}Adapt the recipe to these ingredients</button><p class="small muted" style="margin:6px 0 0">${adapt.removed.length?`Without: ${esc(adapt.removed.join(", "))}. `:""}${adapt.added.length?`Adding: ${esc(adapt.added.join(", "))}.`:""}</p>`:`<p class="small muted" style="margin:6px 0 0">Tap ✕ on anything you don't have and the AI adapts the recipe.</p>`}`;
   openSheet(`<div class="sh-h"><div><p class="eyebrow">${draft?"New recipe · check it, then save":esc(((r.meals||[]).map(m=>m==="basic"?"Basic":cap(m)).join(", ")))}${r.time?` · ${esc(r.time)}`:""}</p><h2 class="display">${esc(r.title)}</h2></div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
   ${r.tip?`<p class="small muted" style="margin:-6px 0 12px">${esc(r.tip)}</p>`:""}
-  ${(()=>{const full=`<h3 class="rh">Ingredients <span class="rh-s">${r.serves?(/^\d/.test(r.serves)?`serves ${esc(r.serves)}`:esc(r.serves)):"for two"}</span></h3><ul class="ring">${lst(r.ing)}</ul>
+  ${(()=>{const full=`<h3 class="rh">Ingredients <span class="rh-s">${r.serves?(/^\d/.test(r.serves)?`serves ${esc(r.serves)}`:esc(r.serves)):"for two"}</span></h3>${ingList}
   <h3 class="rh">Method</h3><ol class="rmeth">${lst(r.method)}</ol>
   ${r.amir?`<div class="amirv"><h3 class="rh">For Amir: ${esc(r.amir.title)}</h3><ul class="ring">${lst(r.amir.ing)}</ul>${(r.amir.method||[]).length?`<ol class="rmeth">${lst(r.amir.method)}</ol>`:""}</div>`:""}`;
     // Saved recipes open folded: add it to a day straight away, or tap to read the whole recipe
@@ -1161,6 +1169,12 @@ document.addEventListener("click",async e=>{
   if(t.dataset.lib){const r=LIB().find(x=>x.id===t.dataset.lib);if(r)libSheet(r);return}
   if(t.dataset.act==="addRecipe"){addRecipe();return}
   if(t.dataset.act==="recPhoto"){$("#recPhotoIn").click();return}
+  if(t.dataset.act==="ingDel"){const i=+t.dataset.i,x=adapt.ing[i];adapt.ing.splice(i,1);const j=adapt.added.indexOf(x);if(j>=0)adapt.added.splice(j,1);else adapt.removed.push(x);libSheet(adapt.r,adapt.draft,true);return}
+  if(t.dataset.act==="adaptRec"){const A0=adapt,r=A0.r;busy=true;t.disabled=true;t.innerHTML=`<span class="dot"></span>Adapting the recipe…`;
+    try{const P=A.prefs(),res=await streamAI({task:"adultrecipe",name:r.title,focus:`Adapt this recipe. Use ONLY these ingredients (amounts can change, basic seasonings like salt, pepper and water are fine): ${A0.ing.join("; ")}. ${A0.removed.length?`They don't have these, so leave them out completely: ${A0.removed.join("; ")}. `:""}Keep it the same dish and rewrite the method to match.`,allergies:[...P.allergies.map(a=>a==="nuts"?"nuts (almonds are fine)":a),P.other].filter(Boolean).join(", ")});
+      draftRec={...(A0.draft?{}:r),id:A0.draft?undefined:r.id,title:res.title||r.title,meals:res.meals||r.meals,time:res.time||r.time,ing:res.ing||A0.ing,method:res.method||r.method,tip:res.tip||"",amir:res.amir&&res.amir.title?res.amir:null};
+      if(!draftRec.id)delete draftRec.id;libSheet(draftRec,true)}
+    catch(err){status(err.message||"Couldn't adapt it. Try again.",true,true);libSheet(r,A0.draft,true)}finally{busy=false}return}
   if(t.dataset.act==="saveRec"){if(!draftRec)return;try{const d=await post("adult-lib",{recipes:[draftRec]});S().adults=d.adults;closeSheet();ui.view="recipes";ls.set("us-view","recipes");render();status("Saved to your recipes",true);draftRec=null}catch(err){status("Not saved. Check the connection.",true,true)}return}
   if(t.dataset.act==="editRec"){const r=LIB().find(x=>x.id===t.dataset.id);if(r)editRec(r);return}
   if(t.dataset.act==="delRec"){if(t.dataset.sure!=="1"){t.dataset.sure="1";t.textContent="Tap again to remove";setTimeout(()=>{if(t.isConnected){t.dataset.sure="";t.textContent="Remove from our recipes"}},3000);return}
@@ -1255,6 +1269,7 @@ document.addEventListener("submit",async e=>{
   if(f.id==="prefForm"){const me2=f.querySelector("[name=me]:checked")?.value;if(me2){me=me2;ls.set("ari-me",me);setWho()}
     const prefs={allergies:[...f.querySelectorAll("[name=al]:checked")].map(x=>x.value),other:f.other.value.trim(),portion:+f.portion.value};
     try{const d=await post("adult-prefs",{prefs});S().adults=d.adults;closeSheet();render();status("Saved",true)}catch(err){status("Not saved. Check the connection.",true,true)}return}
+  if(f.id==="ingAdd"){const x=f.t.value.trim();if(!x)return;adapt.ing.push(x);adapt.added.push(x);libSheet(adapt.r,adapt.draft,true);return}
   if(f.id==="txtForm"){addItems(f.t.value.split(/\n|,/));return}
   if(f.id==="photoForm"){const items=[];f.querySelectorAll(".pit").forEach((p,i)=>{if(f["on"+i].checked)items.push(f["t"+i].value)});addItems(items);return}
 });
