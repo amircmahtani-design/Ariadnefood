@@ -1273,7 +1273,7 @@ function viewDay(){
     
     ${k!==t?`<button class="link center-link" data-act="today">Back to today</button>`:""}
     ${adultsOwn(k)?`<div class="shopfor dayfor" role="group" aria-label="Whose menu">${[["ari","Ariadne"],["us","Lia & Amir"],["all","Everyone"]].map(([v,l])=>`<button data-act="dayfor" data-v="${v}" aria-pressed="${(ui.dayFor||"ari")===v}">${l}</button>`).join("")}</div>`:""}
-    ${k>=t?`<button class="btn shiftlink" data-act="shiftopen" data-day="${k}">Still eating leftovers?</button>`:""}
+    ${k>=t?`<button class="btn shiftlink" data-act="shiftopen" data-day="${k}">Leftovers? Push menu back a day</button>`:""}
   </header>
   ${ui.lastShift&&Date.now()-ui.lastShift.at<6e5?`<div class="kitchen shiftdone"><b>Menu pushed back a day from ${esc(dayTitle(ui.lastShift.from))}.</b><button class="btn sm ghost" data-act="shiftundo">Undo</button></div>`:""}
   ${adultsOwn(k)&&ui.dayFor==="us"?usDay(k)+"<!--us-->":""}${adultsOwn(k)&&ui.dayFor==="all"?everyDay(k)+"<!--us-->":""}
