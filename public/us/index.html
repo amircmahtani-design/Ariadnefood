@@ -451,7 +451,7 @@ input[type=time]{box-sizing:border-box;min-width:0;max-width:100%;-webkit-appear
 .rlist{background:var(--surface);border-radius:var(--r-xl);box-shadow:var(--sh-1);padding:2px 18px}
 .rrow{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:14px 0;min-height:64px;color:var(--ink)}
 .rlist .rrow:first-child{border-top:0}
-.wm small.wsd{color:var(--ink-3)}.ring.ringed{list-style:none;padding:0;margin-left:0}.ringed li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)}.ingx{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.05);display:grid;place-items:center;color:inherit}.ingx svg{width:16px;height:16px}.ingadd{display:flex;gap:8px;margin:10px 0}.ingadd input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);background:#fff}
+.wm small.wsd{color:var(--ink-3)}.shiftlink{display:flex;justify-content:center;width:100%;margin:-6px 0 10px;font-size:15px}.shift-list{list-style:none;padding:0;margin:0 0 12px}.shift-list li{padding:10px 0;border-bottom:1px solid var(--line)}.shift-list b{display:block;margin-bottom:2px}.shift-list span{display:block;color:var(--ink-3);font-size:15px}.ring.ringed{list-style:none;padding:0;margin-left:0}.ringed li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)}.ingx{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.05);display:grid;place-items:center;color:inherit}.ingx svg{width:16px;height:16px}.ingadd{display:flex;gap:8px;margin:10px 0}.ingadd input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);background:#fff}
 .amirv{margin-top:18px;padding:4px 16px 14px;border-radius:var(--r-lg);background:var(--terra-soft)}
 .sh-acts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:22px}
 .btn.del{color:var(--terra-ink)}
@@ -594,7 +594,7 @@ b.mute{color:var(--ink-3)!important;font-style:italic}
 
 <script>
 "use strict";
-const APP_VERSION="4.19";
+const APP_VERSION="4.20";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -730,6 +730,21 @@ function viewDay(){
   <p class="ver">Version ${APP_VERSION}</p>`;
 }
 // Week: the lunches at a glance (breakfast is simple, dinner is leftovers). Tap a day to change it.
+
+/* Leftovers day: the same "push the menu back a day" as in Ariadne's Table (the work is done there, see shiftMenu). */
+function shiftSheetUs(){
+  const t=todayKey(),s0=A.shiftStart(t),nm=d=>`${DOW[parse(d).getDay()]} ${parse(d).getDate()}/${parse(d).getMonth()+1}`;
+  const dish=d=>[...new Set(["lunch","dinner"].map(sl=>S().adults?.[d]?.[sl]?.plan?.title).filter(Boolean))].join(" / ")||"nothing planned";
+  const last=A.lastPlanned(s0,"us");
+  openSheet(`<div class="sh-h"><div><p class="eyebrow">Leftovers day</p><h2 class="display">Push the menu back a day</h2></div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
+  <p style="margin:0 0 14px;line-height:1.5">For a day when there are still leftovers in the fridge and nothing new needs cooking.</p>
+  <ul class="shift-list">
+    <li><b>${nm(s0)}: leftovers</b><span>${esc(dish(addDays(s0,-1)))}</span></li>
+    <li><b>${nm(addDays(s0,1))}: moves here</b><span>${esc(dish(s0))}</span></li>
+    <li><b>Everything after</b><span>${last?`moves one day later, up to ${nm(addDays(last,1))}`:"Nothing else is planned."}</span></li>
+  </ul>
+  <p class="small muted" style="margin:0 0 14px">Cooking and the shopping list follow by themselves.</p>
+  <div class="sh-acts"><button class="btn wide" data-act="shiftUs" data-who="us">Push back our menu</button><button class="btn ghost wide" data-act="shiftUs" data-who="">Push back everyone's (with Ariadne)</button></div>`)}
 function viewWeek(){
   const mon=ui.week,t=todayKey(),gaps=gapCount(mon);
   const own=!!(A.adultsOwn&&A.adultsOwn(addDays(mon,6))),WS=own?["lunch","dinner"]:["lunch"];
@@ -737,11 +752,12 @@ function viewWeek(){
     const none=a.lia.mode==="none",main=pText(a.lia),amir=!same&&!none?`Amir: ${pText(a.amir)}`:"";
     const rec=[["lia",a.lia],["amir",a.amir]].filter(([w,p])=>p.dish&&!empty&&p.mode!=="out"&&!(w==="amir"&&p.mode==="swap"));const recB=!rec.length?"":rec.length===2&&!same?rec.map(([w])=>`<button class="wrec" data-rec="${k}|${sl}|${w}">${I.book}${w==="lia"?"Lia's recipe":"Amir's recipe"}</button>`).join(""):`<button class="wrec" data-rec="${k}|${sl}|${rec[0][0]}">${I.book}See the recipe</button>`;
     return `<div class="wrow${k===t&&sl!=="dinner"?" today":""}"><span class="wd"><small>${own&&sl==="dinner"?"Dinner":DOW[d.getDay()].slice(0,3)}</small><b>${own&&sl==="dinner"?"":d.getDate()}</b></span><span class="wm"><button class="wpick" data-edit="${k}|${sl}"><b${none?' class="mute"':""}>${esc(main)}</b>${a.lia.mode==="plan"&&a.lia.side?`<small class="wsd">With ${esc(sideWords(a.lia.side))}</small>`:""}${amir?`<small>${esc(amir)}</small>`:""}</button>${recB?`<span class="wrecs">${recB}</span>`:""}</span><button class="pen" data-edit="${k}|${sl}" aria-label="Change ${sl} on ${DOW[d.getDay()]}">${I.pen}</button></div>`}).join("");
+  const shiftL=own&&mon===mondayOf(t)?`<button class="link shiftlink" data-act="shiftOpen">Still eating leftovers? Push the menu back a day</button>`:"";
   const fill=aiBusy?`<p class="streaming wfill"><span class="dot"></span>${esc(aiBusy)}</p>`
     :own||gaps?`<button class="btn wide" data-act="aiPlan">${I.spark}AI plan menu</button>`:"";
   return `<div class="wkhead"><button class="iconbtn" data-wk="-7" aria-label="Previous week">${I.left}</button><div class="ph-t"><p class="eyebrow">${mon===mondayOf(t)?"This week":mon===addDays(mondayOf(t),7)?"Next week":own?"Your week":"Lunches"}</p><h1 class="display">${esc(A.shortRange(mon))}</h1></div><button class="iconbtn" data-wk="7" aria-label="Next week">${I.right}</button></div>
   <p class="rotatehint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 14a9 9 0 0 0 6 6.5"/><path d="M3 18v-4h4"/></svg>Turn sideways to see the whole week</p>
-  ${weekGrid(mon)}<div class="wlist">${rows}</div>
+  ${shiftL}${weekGrid(mon)}<div class="wlist">${rows}</div>
   ${fill}${aiNote?`<p class="ainote">${esc(aiNote)}</p>`:""}
   <p class="note">${own?"Your own menu: balanced, high in protein, two ladera lunches a week. Breakfast stays simple.":"Breakfast is simple and dinner is leftovers."}</p>
   <p class="ver">Version ${APP_VERSION}</p>`;
@@ -1186,6 +1202,8 @@ document.addEventListener("click",async e=>{
       draftRec={...(A0.draft?{}:r),id:A0.draft?undefined:r.id,title:res.title||r.title,meals:res.meals||r.meals,time:res.time||r.time,ing:res.ing||A0.ing,method:res.method||r.method,tip:res.tip||"",side:res.side||r.side||"",amir:res.amir&&res.amir.title?res.amir:null};
       if(!draftRec.id)delete draftRec.id;libSheet(draftRec,true)}
     catch(err){status(err.message||"Couldn't adapt it. Try again.",true,true);libSheet(r,A0.draft,true)}finally{busy=false}return}
+  if(t.dataset.act==="shiftOpen"){shiftSheetUs();return}
+  if(t.dataset.act==="shiftUs"){t.disabled=true;t.textContent="Moving the menu…";try{const s0=await A.shiftMenu(todayKey(),t.dataset.who);closeSheet();render();status(`Menu pushed back a day from ${DOW[parse(s0).getDay()]}`,true)}catch(err){closeSheet();status(err.message||"Couldn't move the menu. Try again.",true,true)}return}
   if(t.dataset.act==="saveRec"){if(!draftRec)return;try{const d=await post("adult-lib",{recipes:[draftRec]});S().adults=d.adults;closeSheet();ui.view="recipes";ls.set("us-view","recipes");render();status("Saved to your recipes",true);draftRec=null}catch(err){status("Not saved. Check the connection.",true,true)}return}
   if(t.dataset.act==="editRec"){const r=LIB().find(x=>x.id===t.dataset.id);if(r)editRec(r);return}
   if(t.dataset.act==="delRec"){if(t.dataset.sure!=="1"){t.dataset.sure="1";t.textContent="Tap again to remove";setTimeout(()=>{if(t.isConnected){t.dataset.sure="";t.textContent="Remove from our recipes"}},3000);return}
