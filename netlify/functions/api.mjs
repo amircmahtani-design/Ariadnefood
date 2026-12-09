@@ -373,7 +373,7 @@ export default async (req) => {
         if (!isObj(r) || !r.title) continue;
         const id = clip(r.id, 60) || clip(r.title, 60).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         const meals = (Array.isArray(r.meals) ? r.meals : ["lunch", "dinner"]).filter((m) => ["breakfast", "lunch", "dinner", "side", "basic", "dessert"].includes(m));
-        const rec = { id, ...dish(r), meals: meals.length ? meals : ["lunch", "dinner"], time: clip(r.time, 30), serves: clip(r.serves, 40), cat: clip(r.cat, 30), fav: !!r.fav, tip: clip(r.tip, 300), amir: dish(r.amir), ...(r.ari ? { ari: clip(r.ari, 80) } : {}), at: new Date().toISOString() };
+        const rec = { id, ...dish(r), meals: meals.length ? meals : ["lunch", "dinner"], time: clip(r.time, 30), serves: clip(r.serves, 40), cat: clip(r.cat, 30), fav: !!r.fav, tip: clip(r.tip, 300), amir: dish(r.amir), ...(r.side ? { side: clip(r.side, 160) } : {}), ...(r.ari ? { ari: clip(r.ari, 80) } : {}), at: new Date().toISOString() };
         const i = lib.findIndex((x) => x.id === id); if (i >= 0) lib[i] = rec; else lib.push(rec);
       }
     } else { const i = lib.findIndex((x) => x.id === body.id); if (i >= 0) lib.splice(i, 1); }
@@ -742,8 +742,9 @@ NO VEGETARIAN DAYS: every day needs meat, chicken or fish at lunch or dinner. Wh
 ONE DISH: a ladera (green beans, peas, okra, artichokes, aubergines, gemista, spanakorizo) or a pulse soup or stew (lentils, beans) is a complete dish on its own. Never add chicken, meat or sausages to it and never put it in the same recipe as a meat dish. If a note or plan lists a ladera together with a meat, they are two separate dishes: give only the one asked for. A ladera is served with "feta + homemade bread" (two separate sides).
 ALLERGIES: Amir must never eat: ${clip(body.allergies, 300) || "fish, seafood, chickpeas, nuts (almonds are fine)"}. If the dish contains any of them, keep it as it is for Lia and add "amir": his own version for one person without them. If you can make the whole dish safe for both without spoiling it (e.g. leave out a nut garnish), do that instead and leave "amir" out.
 Quantities for TWO people. Every ingredient line starts with the amount: "200 g wholewheat penne", "2 chicken breasts", "1 onion", "2 tbsp olive oil". Method: 4 to 8 short clear steps. "meals": which of breakfast, lunch, dinner it suits; use "side" for a side dish or side salad, "basic" for a sauce, dressing, spread or frosting.
+TITLE AND SIDES: "title" is the main dish only (e.g. "Chicken parma", not "Chicken parma with green beans"). Anything served alongside it (rice, potatoes, salads, greens, dips, bread) goes in "side", items joined with " + " (e.g. "rice + steamed broccoli"). Keep the side ingredients and steps in the recipe as usual.
 Reply with ONLY JSON, no markdown:
-{"title":"","meals":["lunch","dinner"],"time":"30 min","ing":[""],"method":[""],"tip":"one short line, optional","amir":{"title":"","ing":[],"method":[]}}`;
+{"title":"","side":"","meals":["lunch","dinner"],"time":"30 min","ing":[""],"method":[""],"tip":"one short line, optional","amir":{"title":"","ing":[],"method":[]}}`;
       if (imgs.length) return callAI(system + `
 FROM PHOTOS: the photos show a recipe (a cookbook page, handwritten card, a screenshot) or a finished dish. Copy a written recipe faithfully, scaled to two people, in grams where you can; keep their wording for the title. If it is only a photo of food, work out a sensible home recipe for it. Allergy rules above still apply.`, [...imgs, { type: "text", text: `Turn this into a recipe for Lia and Amir.${name ? ` It's called: ${name}.` : ""}${focus ? ` Notes: ${focus}` : ""}` }], 3000);
       const have = clip(body.have, 12000);

@@ -1892,7 +1892,7 @@ function restingText(){const R=restingMap();const ids=Object.keys(R);if(!ids.len
 const AV_TONE={Joanna:["#E6ECF3","#4A5F78"],Amir:["#E9EFE2","#526447"],Catherine:["#FBE7DE","#A65A3D"],Lia:["#FBEFC8","#8A6512"]};
 /* A ladera is a whole meal on its own: never with meat, always served with feta and homemade bread as two separate sides. */
 const isLadera=r=>!!r&&(r.cat==="Ladera"||/\b(ladera|arakas|fasolakia|briam|spanakorizo|a la polita|gemista|imam bayildi)\b/i.test(r.title||""))&&!/\b(chicken|beef|lamb|pork|veal|turkey|sausages?|meat|mince|kima)\b/i.test((r.title||"")+" "+(r.ing||[]).join(" "));
-const ladSide=(r,sd)=>isLadera(r)?"feta + homemade bread":String(sd||"").trim();
+const ladSide=(r,sd)=>{if(isLadera(r))return "feta + homemade bread";const l=[...adSides(r?.side),...adSides(sd)];return l.filter((x,i)=>l.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i).join(" + ")};
 const adSides=sd=>String(sd||"").split(/\s*\+\s*/).map(x=>x.trim()).filter(Boolean);
 const sideWords=sd=>{const l=adSides(sd);return l.length<2?l.join(""):l.slice(0,-1).join(", ")+" and "+l[l.length-1]};
 const sideIng=sd=>sd?sd.split(/\s*\+\s*/).filter(Boolean).map(x=>`Side: ${x}`):[];

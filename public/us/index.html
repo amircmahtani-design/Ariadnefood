@@ -654,7 +654,7 @@ const groceryWeek=()=>A.planWeek()>mondayOf(todayKey())?A.planWeek():addDays(mon
 /* ---------- helpers ---------- */
 /* A ladera is a whole meal on its own: never with meat, always served with feta and homemade bread as two separate sides. */
 const isLadera=r=>!!r&&(r.cat==="Ladera"||/\b(ladera|arakas|fasolakia|briam|spanakorizo|a la polita|gemista|imam bayildi)\b/i.test(r.title||""))&&!/\b(chicken|beef|lamb|pork|veal|turkey|sausages?|meat|mince|kima)\b/i.test((r.title||"")+" "+(r.ing||[]).join(" "));
-const ladSide=(r,sd)=>isLadera(r)?"feta + homemade bread":String(sd||"").trim();
+const ladSide=(r,sd)=>{if(isLadera(r))return "feta + homemade bread";const l=[...sideList(r?.side),...sideList(sd)];return l.filter((x,i)=>l.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i).join(" + ")};
 const cap1=x=>x.charAt(0).toUpperCase()+x.slice(1);
 const sideList=sd=>String(sd||"").split(/\s*\+\s*/).map(x=>x.trim()).filter(Boolean);
 const sideWords=sd=>{const l=sideList(sd);return l.length<2?l.join(""):l.slice(0,-1).join(", ")+" and "+l[l.length-1]};
@@ -853,7 +853,7 @@ async function recFromPhotos(files){
   busy=true;openSheet(`<div class="loading"><p class="streaming" style="justify-content:center"><span class="dot"></span>Reading the recipe…</p></div>`);
   try{const images=[];for(const f of files)images.push(await shrink(f));const P=A.prefs();
     const r=await streamAI({task:"adultrecipe",name,focus:notes,images,allergies:[...P.allergies.map(a=>a==="nuts"?"nuts (almonds are fine)":a),P.other].filter(Boolean).join(", ")});
-    draftRec={title:r.title||name||"New dish",meals:r.meals,time:r.time,ing:r.ing||[],method:r.method||[],tip:r.tip||"",amir:r.amir&&r.amir.title?r.amir:null};libSheet(draftRec,true)}
+    draftRec={title:r.title||name||"New dish",meals:r.meals,time:r.time,ing:r.ing||[],method:r.method||[],tip:r.tip||"",side:r.side||"",amir:r.amir&&r.amir.title?r.amir:null};libSheet(draftRec,true)}
   catch(err){closeSheet();status(err.message||"Couldn't read the photos. Try again.",true,true)}finally{busy=false;$("#recPhotoIn").value=""}
 }
 let draftRec=null,ariDraft=null;
@@ -880,7 +880,7 @@ function libSheet(r,draft,keep){
   const ingList=`<ul class="ring ringed">${adapt.ing.map((x,i)=>`<li><span>${esc(x)}</span><button class="ingx" data-act="ingDel" data-i="${i}" aria-label="Remove ${esc(x)}">${I.close}</button></li>`).join("")}</ul>
   <form id="ingAdd" class="ingadd"><input name="t" maxlength="80" placeholder="Add an ingredient you have" autocomplete="off"><button class="btn ghost sm">Add</button></form>
   ${changed?`<button class="btn wide" data-act="adaptRec">${I.spark}Adapt the recipe to these ingredients</button><p class="small muted" style="margin:6px 0 0">${adapt.removed.length?`Without: ${esc(adapt.removed.join(", "))}. `:""}${adapt.added.length?`Adding: ${esc(adapt.added.join(", "))}.`:""}</p>`:`<p class="small muted" style="margin:6px 0 0">Tap ✕ on anything you don't have and the AI adapts the recipe.</p>`}`;
-  openSheet(`<div class="sh-h"><div><p class="eyebrow">${draft?"New recipe · check it, then save":esc(((r.meals||[]).map(m=>m==="basic"?"Basic":cap(m)).join(", ")))}${r.time?` · ${esc(r.time)}`:""}</p><h2 class="display">${esc(r.title)}</h2></div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
+  openSheet(`<div class="sh-h"><div><p class="eyebrow">${draft?"New recipe · check it, then save":esc(((r.meals||[]).map(m=>m==="basic"?"Basic":cap(m)).join(", ")))}${r.time?` · ${esc(r.time)}`:""}</p><h2 class="display">${esc(r.title)}</h2>${r.side?`<p class="small" style="margin:4px 0 0;color:var(--ink-3)">With ${esc(sideWords(r.side))}</p>`:""}</div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
   ${r.tip?`<p class="small muted" style="margin:-6px 0 12px">${esc(r.tip)}</p>`:""}
   ${(()=>{const full=`<h3 class="rh">Ingredients <span class="rh-s">${r.serves?(/^\d/.test(r.serves)?`serves ${esc(r.serves)}`:esc(r.serves)):"for two"}</span></h3>${ingList}
   <h3 class="rh">Method</h3><ol class="rmeth">${lst(r.method)}</ol>
@@ -908,6 +908,7 @@ function editRec(r){
   <div><span class="lbl">Good for</span><div class="checks">${[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["side","Side"],["dessert","Dessert"],["basic","Basic / sauce"]].map(([m,l])=>`<label><input type="checkbox" name="meals" value="${m}"${(r.meals||[]).includes(m)?" checked":""}><span>${l}</span></label>`).join("")}</div></div>
   <div class="grid2"><label><span class="lbl">Group</span><select name="cat">${CATS.map(c=>`<option${catOf(r)===c?" selected":""}>${c}</option>`).join("")}</select></label>
   <label><span class="lbl">Takes about</span><input name="time" maxlength="30" value="${esc(r.time||"")}"></label></div>
+  <label><span class="lbl">Served with (sides, separated by +)</span><input name="side" maxlength="160" value="${esc(r.side||"")}" placeholder="e.g. rice + green salad"></label>
   <label><span class="lbl">Ingredients for two, one per line</span>${ta("ing",r.ing,7)}</label>
   <label><span class="lbl">Method, one step per line</span>${ta("method",r.method,6)}</label>
   <button class="btn wide">Save</button></form>`);
@@ -1182,7 +1183,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.act==="ingDel"){const i=+t.dataset.i,x=adapt.ing[i];adapt.ing.splice(i,1);const j=adapt.added.indexOf(x);if(j>=0)adapt.added.splice(j,1);else adapt.removed.push(x);libSheet(adapt.r,adapt.draft,true);return}
   if(t.dataset.act==="adaptRec"){const A0=adapt,r=A0.r;busy=true;t.disabled=true;t.innerHTML=`<span class="dot"></span>Adapting the recipe…`;
     try{const P=A.prefs(),res=await streamAI({task:"adultrecipe",name:r.title,focus:`Adapt this recipe. Use ONLY these ingredients (amounts can change, basic seasonings like salt, pepper and water are fine): ${A0.ing.join("; ")}. ${A0.removed.length?`They don't have these, so leave them out completely: ${A0.removed.join("; ")}. `:""}Keep it the same dish and rewrite the method to match.`,allergies:[...P.allergies.map(a=>a==="nuts"?"nuts (almonds are fine)":a),P.other].filter(Boolean).join(", ")});
-      draftRec={...(A0.draft?{}:r),id:A0.draft?undefined:r.id,title:res.title||r.title,meals:res.meals||r.meals,time:res.time||r.time,ing:res.ing||A0.ing,method:res.method||r.method,tip:res.tip||"",amir:res.amir&&res.amir.title?res.amir:null};
+      draftRec={...(A0.draft?{}:r),id:A0.draft?undefined:r.id,title:res.title||r.title,meals:res.meals||r.meals,time:res.time||r.time,ing:res.ing||A0.ing,method:res.method||r.method,tip:res.tip||"",side:res.side||r.side||"",amir:res.amir&&res.amir.title?res.amir:null};
       if(!draftRec.id)delete draftRec.id;libSheet(draftRec,true)}
     catch(err){status(err.message||"Couldn't adapt it. Try again.",true,true);libSheet(r,A0.draft,true)}finally{busy=false}return}
   if(t.dataset.act==="saveRec"){if(!draftRec)return;try{const d=await post("adult-lib",{recipes:[draftRec]});S().adults=d.adults;closeSheet();ui.view="recipes";ls.set("us-view","recipes");render();status("Saved to your recipes",true);draftRec=null}catch(err){status("Not saved. Check the connection.",true,true)}return}
@@ -1270,10 +1271,10 @@ document.addEventListener("submit",async e=>{
     catch(err){status("Not saved. Check the connection.",true,true)}return}
   if(f.id==="recForm"){const name=f.name.value.trim();if(!name)return;const btn=f.querySelector(".btn");btn.disabled=true;btn.innerHTML=`<span class="dot"></span>Writing the recipe…`;busy=true;
     try{const P=A.prefs(),r=await streamAI({task:"adultrecipe",name,focus:f.notes.value.trim(),have:LIB().map(x=>x.title).join("; "),allergies:[...P.allergies.map(a=>a==="nuts"?"nuts (almonds are fine)":a),P.other].filter(Boolean).join(", ")});
-      draftRec={title:r.title||name,meals:r.meals,time:r.time,ing:r.ing||[],method:r.method||[],tip:r.tip||"",amir:r.amir&&r.amir.title?r.amir:null};libSheet(draftRec,true)}
+      draftRec={title:r.title||name,meals:r.meals,time:r.time,ing:r.ing||[],method:r.method||[],tip:r.tip||"",side:r.side||"",amir:r.amir&&r.amir.title?r.amir:null};libSheet(draftRec,true)}
     catch(err){btn.disabled=false;btn.innerHTML=`${I.spark}Write the recipe`;status(err.message||"Couldn't write it. Try again.",true,true)}finally{busy=false}return}
   if(f.id==="recEdit"){const lines=v=>v.split("\n").map(x=>x.trim()).filter(Boolean),old=LIB().find(x=>x.id===f.dataset.id)||{};
-    const r={...old,id:f.dataset.id,title:f.title.value.trim(),meals:[...f.querySelectorAll("[name=meals]:checked")].map(x=>x.value),time:f.time.value.trim(),cat:f.cat.value,ing:lines(f.ing.value),method:lines(f.method.value)};
+    const r={...old,id:f.dataset.id,title:f.title.value.trim(),meals:[...f.querySelectorAll("[name=meals]:checked")].map(x=>x.value),time:f.time.value.trim(),cat:f.cat.value,ing:lines(f.ing.value),method:lines(f.method.value),side:f.side.value.trim()};
     try{const d=await post("adult-lib",{recipes:[r]});S().adults=d.adults;libSheet(LIB().find(x=>x.id===r.id)||r);render();status("Saved",true)}catch(err){status("Not saved. Check the connection.",true,true)}return}
   if(f.id==="planForm"){aiPlan(f.focus.value.trim());return}
   if(f.id==="prefForm"){const me2=f.querySelector("[name=me]:checked")?.value;if(me2){me=me2;ls.set("ari-me",me);setWho()}
