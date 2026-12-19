@@ -1959,7 +1959,7 @@ async function aiPlan(monArg,auto){
     patchDay(mon,{autoplan:{at:todayKey(),running:false,failed:false,done:true,auto:!!auto,flavour:String(res.flavour||"").slice(0,80),allergen:algK||null,allergenDays:algD,note:String(res.note||"").slice(0,700)}});
     busy=false;render();status(auto?"Next week planned by AI":newR.length?`Planned · ${newR.length} new recipes added`:"Week planned",true);
     if(res.note&&!auto){const l=$("#planlive");if(l)l.innerHTML=`<p class="card box small" style="margin:-8px 0 20px">${esc(res.note)}</p>`}
-  }catch(err){if(auto)patchDay(mon,{autoplan:{running:false,failed:true}});busy=false;render();const l=$("#planlive");if(l&&!auto)l.innerHTML=`<div class="errbox" style="margin:-8px 0 20px">${esc(err.message)}</div>`}
+  }catch(err){if(auto)patchDay(mon,{autoplan:{running:false,failed:true,error:String(err?.message||err).slice(0,300),failedAt:Date.now()}});busy=false;render();const l=$("#planlive");if(l&&!auto)l.innerHTML=`<div class="errbox" style="margin:-8px 0 20px">${esc(err.message)}</div>`}
 }
 
 /* Lia & Amir's own week (from settings.adultsOwnFrom): the AI fills their empty lunches and dinners from their own recipe book,
@@ -2120,7 +2120,12 @@ async function aiBalance(mon,auto){
 /* Next week runs itself: from Wednesday evening (dinner logged) the AI writes next week's full new menu from what she ate
    and what she was short of, replacing any earlier draft (meals already logged stay), so Thursday's kitchen check and
    Friday's shop are ready. Once a week; a run that dies part-way is retried after 10 minutes. */
-function autoWeek(){const t=todayKey(),dow=parse(t).getDay();if(!((dow===3&&new Date().getHours()>=19)||dow===4||dow===5))return;
+function autoWeek(){const t=todayKey(),dow=parse(t).getDay();
+  // If next week's automatic plan failed and the week has now started (Sat/Sun), keep retrying the current week
+  // so nobody wakes up to an empty menu. Retries at most every 10 minutes; meals already planned or logged stay.
+  if(dow===6||dow===0){const cw=mondayOf(t),c=S.days[cw]?.autoplan;
+    if(c?.failed&&!c?.done&&!(c?.started&&Date.now()-c.started<6e5)&&!(c?.failedAt&&Date.now()-c.failedAt<6e5))setTimeout(()=>aiPlan(cw,true),1500);return}
+  if(!((dow===3&&new Date().getHours()>=19)||dow===4||dow===5))return;
   const nw=addDays(mondayOf(t),7),f=S.days[nw]?.autoplan;
   const fa=f?.adults;if(adultsOwn(nw)&&adultGaps(nw).length&&!fa?.done&&!(fa?.started&&Date.now()-fa.started<6e5))setTimeout(()=>adultAutoPlan(nw),4000);
   if(f?.done||(f?.running&&Date.now()-(f.started||0)<6e5))return;
