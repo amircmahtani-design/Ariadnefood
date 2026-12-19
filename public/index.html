@@ -932,11 +932,22 @@ document.addEventListener("visibilitychange",()=>{if(!PMODE&&!document.hidden&&i
 
 /* ---------- AI streaming ---------- */
 async function streamAI(body,onTick){
+  // Weekly plans are long: they run as a background job on the server (no ~10 second cut-off) and the app waits for the answer
+  if(body.task==="plan"||body.task==="adultplan")body={...body,background:true};
   // The AI can be briefly unavailable (e.g. just after an update): try up to 3 times, a few seconds apart, before showing an error
   let r;for(let t=0;t<3;t++){try{r=await fetch("/api/ai",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}catch(e){r=null}
     if(r&&(r.ok||r.status<500))break;if(t<2)await new Promise(ok=>setTimeout(ok,4000*(t+1)))}
   if(!r)throw new Error("No connection. Check the internet and try again.");
   if(!r.ok||!r.body){const j=await r.json().catch(()=>({}));throw new Error(j.error||"The AI didn't answer. Try again in a minute.")}
+  if((r.headers.get("content-type")||"").includes("application/json")){const j=await r.json().catch(()=>({}));if(!j.job)throw new Error(j.error||"The AI didn't answer. Try again in a minute.");
+    let text="";const t0=Date.now();
+    for(;;){await new Promise(ok=>setTimeout(ok,4000));if(Date.now()-t0>16*60e3)throw new Error("The AI took too long. Try again in a minute.");
+      const q=await fetch("/api/aijob?id="+encodeURIComponent(j.job)).then(x=>x.json()).catch(()=>null);
+      if(!q)continue;if(q.status==="done"){text=q.text||"";break}
+      if(q.status==="failed"||q.status==="missing")throw new Error(q.error||"The AI didn't answer. Try again in a minute.");
+      onTick&&onTick("·".repeat(Math.min(400,Math.round((Date.now()-t0)/40))))}
+    const s=text.indexOf("{"),e=text.lastIndexOf("}");if(s<0)throw new Error("Couldn't read the answer. Try again.");
+    return JSON.parse(text.slice(s,e+1))}
   const reader=r.body.getReader(),dec=new TextDecoder();let buf="",text="";
   for(;;){const {done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
     while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith("data:"))continue;let ev;try{ev=JSON.parse(line.slice(5))}catch{continue}

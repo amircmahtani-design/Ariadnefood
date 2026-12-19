@@ -10,6 +10,7 @@ import { SCRAMBLED, STAPLES, VEAL_PORK } from "../lib/seed-more.mjs";
 import { applyBreakfast, COURGETTE_COOKIES, SPANAK_COURGETTE, markFreezes } from "../lib/breakfast.mjs";
 import { applyFamily } from "../lib/family.mjs";
 import { pushKeys, pushTo } from "../lib/push.mjs";
+import { requestAI } from "../lib/ai.mjs";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -55,34 +56,21 @@ const RECIPE_SHAPE = `{"title":"","meals":["breakfast"|"lunch"|"snack"|"dinner"]
 "title" starts with the main ingredient so it is easy to find (e.g. "Beef patties with hidden courgette", "Salmon roasted with mustard", "Chicken drumsticks, lemon-oregano"). A lunch or dinner recipe is the main only: rice, pasta, potatoes or vegetables served next to it are sides, written in the meal's side, not in the recipe. "serves" = number of toddler portions the batch makes. "parts" = the separate things she sees on her plate (a single bake is one part; chicken with potatoes and carrots is three parts), so the family can log each one. Never lump separate things into one part: the carb and the vegetable are always their own parts (pasta and its sauce are two parts, potatoes and peppers are two parts); only things cooked into one dish (meatballs with hidden veg, a pasta bake, a soup) stay one part. "items" use ONLY these food keys, with grams as raw weight in one toddler portion; skip spices and herbs:
 ${Object.entries(FOODS).map(([k, f]) => `${k} (${f.name})`).join(", ")}`;
 
+// When the app asks for a background run (the weekly plans), callAI stores the prompt as a job instead of
+// streaming, and the ai-job-background function answers it without the ~10 second cut-off.
+let JOB = null; // { store, origin } for the current request, or null to stream as usual
+
 async function callAI(system, content, maxTokens) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return json({ error: "AI isn't switched on for this site yet." }, 503);
-  const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
-  // Models get retired over time: try the configured one, then current ones, so the weekly plan never stalls on a model change
-  const models = [...new Set([process.env.AI_MODEL, "claude-sonnet-5-5", "claude-sonnet-5", "claude-opus-4-8", "claude-sonnet-4-5"].filter(Boolean))];
-  let upstream;
-  // Newer models think before answering and can spend every token on it, leaving no answer: ask for no thinking.
-  // Models spell "no thinking" differently (Sonnet 5.5 wants "between_tools", older ones "disabled"), so try each,
-  // and only as a last resort ask with the model's default thinking, with more room.
-  outer: for (const model of models) {
-    for (const think of [{ type: "disabled" }, { type: "between_tools" }, null]) {
-      const noThink = !!think;
-      const req = { model, max_tokens: noThink ? maxTokens : maxTokens * 3, stream: true, system, messages: [{ role: "user", content }] };
-      if (think) req.thinking = think;
-      upstream = await fetch(`${base}/v1/messages`, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify(req),
-      }).catch(() => null);
-      if (upstream?.ok && upstream.body) break outer;
-      const t = upstream ? await upstream.text().catch(() => "") : "no response";
-      console.log("AI error", model, think ? "thinking:" + think.type : "default", upstream?.status, t.slice(0, 300));
-      if (upstream?.status !== 400) break; // only a rejected setting is worth retrying on the same model
-    }
+  if (JOB) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await JOB.store.setJSON("aijob:" + id, { status: "queued", at: Date.now(), system, content, maxTokens });
+    const r = await fetch(new URL("/.netlify/functions/ai-job-background", JOB.origin), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
+    if (!r || r.status >= 400) return json({ error: "Couldn't start the AI. Try again in a minute." }, 502);
+    return json({ job: id });
   }
-  if (!upstream?.ok || !upstream.body) return json({ error: "The AI didn't answer. Try again in a minute." }, 502);
-  return new Response(upstream.body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+  const r = await requestAI({ system, content, maxTokens, stream: true });
+  if (r.error) return json({ error: r.error }, r.status);
+  return new Response(r.upstream.body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
 }
 
 
@@ -116,6 +104,18 @@ export default async (req) => {
 
   // Notifications: the app asks for the public key, then saves this phone's subscription under who's using it
   if (req.method === "GET" && route === "push-key") return json({ key: (await pushKeys(store)).publicKey });
+
+  // Background AI job: the app polls this until the answer is ready, then the job is removed.
+  if (req.method === "GET" && route === "aijob") {
+    const id = new URL(req.url).searchParams.get("id") || "";
+    if (!/^[a-z0-9]{6,40}$/.test(id)) return json({ error: "Bad request" }, 400);
+    const j = await store.get("aijob:" + id, { type: "json" });
+    if (!j) return json({ status: "missing" }, 404);
+    if (j.status === "queued" && Date.now() - j.at > 120000) return json({ status: "failed", error: "The AI job never started." });
+    if (j.status === "running" && Date.now() - (j.started || j.at) > 900000) return json({ status: "failed", error: "The AI job timed out." });
+    if (j.status === "done" || j.status === "failed") await store.delete("aijob:" + id).catch(() => {});
+    return json({ status: j.status, text: j.text, error: j.error });
+  }
 
   if (req.method === "GET" && route === "state") {
     let [days, recipes, settings, insight, asks] = await Promise.all([
@@ -598,6 +598,7 @@ export default async (req) => {
   }
 
   if (route === "ai") {
+    JOB = body.background === true && (body.task === "plan" || body.task === "adultplan") ? { store, origin: new URL(req.url).origin } : null;
     const recipes = (await store.get("recipes", { type: "json" })) || [];
     const library = recipes.map((r) => `${r.id}: ${r.title} [${(r.meals || []).join("/")}]${r.sides?.length ? ` (serve with: ${r.sides.join(", ")})` : ""}${r.freezes ? " (freezes well)" : ""}${r.family ? " (family recipe)" : ""}`).join("\n");
     const analysis = clip(body.analysis, 12000);
