@@ -453,6 +453,7 @@ input[type=time]{box-sizing:border-box;min-width:0;max-width:100%;-webkit-appear
 .rlist .rrow:first-child{border-top:0}
 .wm small.wsd{color:var(--ink-3)}.shiftlink{display:flex;width:max-content;margin:12px auto 4px;min-height:46px}.shift-list{list-style:none;padding:0;margin:0 0 12px}.shift-list li{padding:10px 0;border-bottom:1px solid var(--line)}.shift-list b{display:block;margin-bottom:2px}.shift-list span{display:block;color:var(--ink-3);font-size:15px}.ring.ringed{list-style:none;padding:0;margin-left:0}.ringed li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)}.ingx{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.05);display:grid;place-items:center;color:inherit}.ingx svg{width:16px;height:16px}.ingadd{display:flex;gap:8px;margin:10px 0}.ingadd input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.15);background:#fff}
 .amirv{margin-top:18px;padding:4px 16px 14px;border-radius:var(--r-lg);background:var(--terra-soft)}
+.warow{margin:0 0 14px}.warow .btn{text-decoration:none}.warow svg{width:18px;height:18px}
 .sh-acts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:22px}
 .btn.del{color:var(--terra-ink)}
 .nowis{margin:-6px 0 14px;font-size:15px;color:var(--ink-2)}
@@ -594,7 +595,7 @@ b.mute{color:var(--ink-3)!important;font-style:italic}
 
 <script>
 "use strict";
-const APP_VERSION="4.20";
+const APP_VERSION="4.21";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -898,6 +899,7 @@ function libSheet(r,draft,keep){
   ${changed?`<button class="btn wide" data-act="adaptRec">${I.spark}Adapt the recipe to these ingredients</button><p class="small muted" style="margin:6px 0 0">${adapt.removed.length?`Without: ${esc(adapt.removed.join(", "))}. `:""}${adapt.added.length?`Adding: ${esc(adapt.added.join(", "))}.`:""}</p>`:`<p class="small muted" style="margin:6px 0 0">Tap ✕ on anything you don't have and the AI adapts the recipe.</p>`}`;
   openSheet(`<div class="sh-h"><div><p class="eyebrow">${draft?"New recipe · check it, then save":esc(((r.meals||[]).map(m=>m==="basic"?"Basic":cap(m)).join(", ")))}${r.time?` · ${esc(r.time)}`:""}</p><h2 class="display">${esc(r.title)}</h2>${r.side?`<p class="small" style="margin:4px 0 0;color:var(--ink-3)">With ${esc(sideWords(r.side))}</p>`:""}</div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
   ${r.tip?`<p class="small muted" style="margin:-6px 0 12px">${esc(r.tip)}</p>`:""}
+  ${draft?"":waBtn({...r,serves:r.serves||"for two"})}
   ${(()=>{const full=`<h3 class="rh">Ingredients <span class="rh-s">${r.serves?(/^\d/.test(r.serves)?`serves ${esc(r.serves)}`:esc(r.serves)):"for two"}</span></h3>${ingList}
   <h3 class="rh">Method</h3><ol class="rmeth">${lst(r.method)}</ol>
   ${r.amir?`<div class="amirv"><h3 class="rh">For Amir: ${esc(r.amir.title)}</h3><ul class="ring">${lst(r.amir.ing)}</ul>${(r.amir.method||[]).length?`<ol class="rmeth">${lst(r.amir.method)}</ol>`:""}</div>`:""}`;
@@ -928,6 +930,19 @@ function editRec(r){
   <label><span class="lbl">Ingredients for two, one per line</span>${ta("ing",r.ing,7)}</label>
   <label><span class="lbl">Method, one step per line</span>${ta("method",r.method,6)}</label>
   <button class="btn wide">Save</button></form>`);
+}
+
+/* Send a recipe on WhatsApp: the whole recipe as text, so whoever gets it doesn't need the app.
+   The tip and Amir's version stay out: they hold family notes. Phones open WhatsApp itself, computers its website. */
+function waBtn(r){
+  const cl=x=>String(x||"").replace(/[*_~`]/g,"").trim(),sv=cl(r.serves);
+  const serves=!sv?"":/^for (?!two)/i.test(sv)?"":/^\d/.test(sv)&&!/[a-z]/i.test(sv.replace(/\bto\b/g,""))?`Serves ${sv}`:cap1(sv);
+  const meta=[r.time&&cap1(cl(r.time)),serves].filter(Boolean).join(" · "),side=sideWords(cl(r.side));
+  const txt=[`*${cl(r.title)}*`+(meta?`\n${meta}`:"")+(side?`\nServe with ${side}`:""),
+    (r.ing||[]).length&&`*Ingredients*\n${r.ing.map(x=>`• ${cl(x)}`).join("\n")}`,
+    (r.method||[]).length&&`*Method*\n${r.method.map((x,i)=>`${i+1}. ${cl(x)}`).join("\n")}`].filter(Boolean).join("\n\n");
+  const phone=/iPhone|iPad|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
+  return `<p class="warow"><a class="btn ghost sm" ${phone?'href="whatsapp://send?text=':'target="_blank" rel="noopener" href="https://wa.me/?text='}${esc(encodeURIComponent(txt))}">${I.share}Send on WhatsApp</a></p>`;
 }
 
 /* ---------- sheets ---------- */
@@ -1018,6 +1033,7 @@ function recipeSheet(k,slot,who){
   else{const q=[a.lia,a.amir].find(x=>x.dish);if(!q)return;return recipeSheet(k,slot,q===a.lia?"lia":"amir")}
   openSheet(`<div class="sh-h"><div><p class="eyebrow">${DOW[parse(k).getDay()]} ${shortDate(k)} · ${SLOTS.find(x=>x[0]===slot)[1]}${d.time?` · ${esc(d.time)}`:""}</p><h2 class="display">${esc(title)}</h2></div><button class="iconbtn" data-close aria-label="Close">${I.close}</button></div>
   ${note?`<p class="small muted" style="margin:-6px 0 14px">${esc(note)}</p>`:""}
+  ${waBtn({title,time:d.time,ing:d.ing,method:d.method,serves:d.serves,side:p?.mode==="plan"?p.side:""})}
   <h3 class="rh">Ingredients</h3><ul class="ring">${(d.ing||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
   ${(d.method||[]).length?`<h3 class="rh">Method</h3><ol class="rmeth">${d.method.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}
   ${p?.mode==="plan"&&p.side?`<h3 class="rh">On the side</h3><ul class="ring">${sideList(p.side).map(x=>`<li>${esc(cap1(x))}</li>`).join("")}</ul>`:""}`);
